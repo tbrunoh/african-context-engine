@@ -23,6 +23,7 @@ from . import conversation, encoding, i18n
 from .commands import LANGUAGE_COMMANDS, Command, language_menu, parse_command, say
 from .context.packs import ContextPack, load_packs
 from .context.schema import Contact, ContextFact, ReviewStatus
+from .context.store import _GENERIC as _GENERIC_TERMS
 from .context.store import ContextQuery, ContextStore, ScoredFact
 from .countries import COUNTRIES, country_for_msisdn, default_language, readable
 from .identity import WEB_PREFIX, Profile, ProfileStore, normalize_msisdn, web_country
@@ -120,6 +121,245 @@ def _not_her_sign_now(text: str) -> bool:
     still is: bleeding now?, the baby is not moving, never had this much bleeding, damu inatoka, sina nguvu."""
     low = " ".join(text.casefold().split())
     return bool(_DENIED.search(low) or _ABOUT_ELSEWHERE.search(low)) or any(p in low for p in _NOT_A_SIGN_NOW)
+
+
+# A planting question: plant as a verb (never plants, plantation or a power plant) with a word that asks when
+_PLANT_WORDS = re.compile(
+    r"(?<![\w])(?:(?<!power )(?<!nuclear )(?<!treatment )(?<!water )(?<!processing )plant(?![\w])"
+    r"(?! (?:manager|managers|pot|pots|food|based|hire)(?![\w]))|planting|sow|sowing|"
+    r"kupanda|panda|nipande|tupande|apande|wapande|planter|semer|semis|plantar|semear|plantio|sementeira)(?![\w])", re.I)
+_WHEN_WORDS = re.compile(
+    r"(?<![\w])(?:when|time(?! of day)|(?:best|right|good|ideal|what|which) (?:month|season)|season|seasons|"
+    r"lini|wakati gani|wakati wa|msimu|mwezi gani|quand|quel mois|quelle période|quelle periode|quelle saison|saison|"
+    r"quando|que mês|qual mês|que mes|qual mes|época|epoca|altura)(?![\w])", re.I)
+# Words a planting question may carry beside the crop, the place and its plant and when words: rains, should, I
+_PLANTING_EXTRA = ("rain", "rains", "mvua", "pluie", "pluies", "chuva", "chuvas", "long rains", "short rains", "masika",
+                   "vuli", "this", "year", "sasa", "now", "seedling", "seedlings", "miche", "mche", "farmer", "farmers",
+                   "wakulima", "mkulima", "mzuri", "bora", "plants", "together", "my", "do", "does", "county", "counties",
+                   "kaunti", "seed", "seeds", "mbegu", "dry", "arid", "semi", "areas",
+                   "variety", "varieties", "aina", "maturing", "early", "certified", "drought", "tolerant",
+                   "soil", "soils", "deep", "spell", "region", "district", "province", "central", "western", "eastern",
+                   "northern", "southern", "coast", "rift", "valley", "area", "eneo", "mkoa", "wilaya", "région",
+                   "região")
+
+
+# Crops people farm, in English, Swahili, French and Portuguese, each under the name ACE's facts use as a subject
+_CROP_NAMES = {
+    "maize": ("maize", "corn", "mahindi", "maïs", "milho"),
+    "beans": ("bean", "beans", "maharagwe", "haricot", "haricots", "feijao", "feijão"),
+    "cassava": ("cassava", "muhogo", "mihogo", "manioc", "mandioca"),
+    "banana": ("banana", "bananas", "ndizi", "migomba", "mgomba", "bananier", "banane", "bananes", "bananeira",
+               "plantain", "matoke", "matooke"),
+    "tomato": ("tomato", "tomatoes", "nyanya", "tomate", "tomates", "tomateiro", "tomateiros"),
+    "coffee": ("coffee", "kahawa", "café", "cafe"), "tea": ("tea", "chai", "thé"),
+    "potato": ("potato", "potatoes", "viazi", "pomme de terre", "batata"), "rice": ("rice", "mchele", "mpunga", "riz", "arroz"),
+    "sorghum": ("sorghum", "mtama", "sorgho", "mapira"), "millet": ("millet", "ulezi", "mexoeira"),
+    "wheat": ("wheat", "ngano", "blé", "trigo"), "groundnut": ("groundnut", "groundnuts", "peanut", "peanuts", "karanga",
+                                                         "arachide", "arachides", "amendoim"),
+    "avocado": ("avocado", "avocados", "parachichi", "avocatier", "abacate"), "mango": ("mango", "mangoes", "embe", "manga",
+                                                                                  "mangue"),
+    "onion": ("onion", "onions", "kitunguu", "vitunguu", "oignon", "cebola"), "cabbage": ("cabbage", "kabichi", "chou",
+                                                                                         "couve", "kale", "sukuma",
+                                                                                         "sukuma wiki"),
+    "cotton": ("cotton", "pamba", "coton", "algodão"), "sugarcane": ("sugarcane", "miwa", "canne", "cana"),
+    "yam": ("yam", "yams", "igname", "inhame"), "cocoa": ("cocoa", "cacao", "cacau"), "cashew": ("cashew", "korosho",
+                                                                                              "cajou", "caju"),
+    "sweet potato": ("sweet potato", "viazi vitamu", "patate douce", "batata doce"),
+    "green gram": ("green gram", "green grams", "ndengu", "pojo", "mung bean", "mung beans"),
+    "cowpea": ("cowpea", "cowpeas", "kunde", "niébé", "niebe", "feijão nhemba"),
+}
+_CROP_RE = {crop: re.compile(r"(?<![\w])(?:" + "|".join(re.escape(n) for n in names) + r")(?![\w])", re.I)
+            for crop, names in _CROP_NAMES.items()}
+
+
+def _crops_named(text: str) -> set[str]:
+    """The crops a question names, under the names ACE's facts use: when to harvest beans names beans."""
+    named = {crop for crop, rx in _CROP_RE.items() if rx.search(text)}
+    if "sweet potato" in named:
+        named.discard("potato")
+    return named
+
+
+def _asks_when_to_plant(text: str, places: frozenset[str] = frozenset(), known=lambda term: False) -> bool:
+    """When should I plant maize?, best time to plant coffee, lini nipande mahindi?, quand semer le maïs ?, or plant
+    alone. Never a question that also names something ACE has facts about: best time to spray tomato plants for
+    tuta, when should I plant maize to avoid armyworm. A word ACE knows nothing of (Mwea) does not stop it."""
+    content = _content_terms(text)
+    asks = bool(_PLANT_WORDS.search(text) and _WHEN_WORDS.search(text)) or bool(content) and content <= _PLANTING_ALONE
+    extra = content - _GENERIC_TERMS - places - _CROP_TERMS - _PLANTING_TERMS
+    return asks and not any(known(t) for t in extra) and not _NOT_TIMING.search(text)
+
+
+# Planting questions about how, not when: fertilizer at planting, spacing, seed rate, depth
+_NOT_TIMING = re.compile(r"(?<![\w])(?:fertili[sz]er\w*|manure|mbolea|samadi|engrais|adubo|spacing|nafasi|seed rate|"
+                         r"depth|how deep|kina|how many seeds|how far apart)(?![\w])", re.I)
+
+
+def _content_terms(text: str) -> set[str]:
+    return {t for t in terms(text) if len(t) >= 3 and not t.isdigit()}
+
+
+def _words_terms(words) -> frozenset[str]:
+    return frozenset(t for w in words for t in terms(w, drop_stopwords=False))
+
+
+_CROP_TERMS = _words_terms(n for names in _CROP_NAMES.values() for n in names)
+_PLANTING_ALONE = _words_terms(("plant", "planting", "sow", "sowing", "season", "seasons", "msimu", "kupanda",
+                                "saison", "semis", "plantio", "época"))
+_PLANTING_TERMS = _PLANTING_ALONE | _words_terms((*_PLANTING_EXTRA, "when", "time", "month", "best", "right", "good",
+                                                  "ideal", "what", "which", "lini", "wakati", "gani", "mwezi", "quand",
+                                                  "mois", "quel", "quelle", "période", "periode", "quando", "mês", "mes",
+                                                  "qual", "epoca", "altura", "panda", "nipande", "tupande", "apande",
+                                                  "wapande", "planter", "semer", "plantar", "semear", "sementeira",
+                                                  "should", "can", "start"))
+
+# Words for what holds across crops: a pest of many crops, storage, drying, aflatoxin
+_PESTS_ACROSS = _words_terms((
+    "armyworm", "armyworms", "viwavijeshi", "kiwavijeshi", "chenille", "chenilles", "légionnaire", "lagarta", "locust",
+    "locusts", "nzige", "criquet", "gafanhoto", "stemborer", "stalk borer", "striga", "aflatoxin", "aflatoxins",
+    "aflatoxine", "aflatoxina", "push", "pull", "desmodium", "napier", "brachiaria", "sawdust", "frass"))
+# Storing and drying grain holds for grains and pulses, never for fresh produce: how do I store onions is not
+# answered by drying maize to 13 per cent, nor avocados by airtight bags
+_GRAIN_CARE = _words_terms((
+    "weevil", "weevils", "dumuzi", "charançon", "gorgulho", "mould", "mold", "moldy", "store", "storage", "stored",
+    "storing", "kuhifadhi", "hifadhi", "ghala", "stockage", "stocker", "armazenar", "armazenamento", "dry", "drying",
+    "dried", "kukausha", "kausha", "sécher", "séchage", "secar", "secagem", "moisture", "unyevu", "humidité",
+    "humidade", "pics", "hermetic", "hermétique", "thresh", "threshing", "kupura", "shelling"))
+_GRAINS = frozenset({"maize", "beans", "sorghum", "millet", "rice", "wheat", "groundnut", "green gram", "cowpea"})
+_MANY_CROPS = _PESTS_ACROSS | _GRAIN_CARE
+
+
+def _holds_across(shared: set[str], crops: set[str]) -> bool:
+    """True when what a fact shares with a question holds for the crops it names: a pest of many crops, or storing
+    and drying for grains and pulses."""
+    return bool(shared & _PESTS_ACROSS) or bool(shared & _GRAIN_CARE) and crops <= _GRAINS
+
+
+# A request for an ambulance, the police or the fire brigade, or a bare call for help: the country's emergency
+# numbers answer it on every channel, with or without a model, whatever pack shares a word with it
+_EMERGENCY_SERVICE = re.compile(
+    r"(?<![\w])(?:ambulances?|ambulensi|ambulância|ambulancia|police|polisi|polícia|policia|fire brigade|firefighters?|"
+    r"fire service|zimamoto|pompiers|bombeiros|emergency|emergencies|dharura|urgence|urgences|emergência|emergencia|"
+    r"emergências)(?![\w])", re.I)
+_SERVICE_TERMS = _words_terms(("ambulance", "ambulances", "ambulensi", "ambulância", "ambulancia", "police", "polisi",
+                               "polícia", "policia", "fire", "brigade", "firefighters", "zimamoto", "pompiers",
+                               "bombeiros", "red cross", "msalaba mwekundu"))
+_CALL_FOR = re.compile(
+    r"(?<![\w])(?:need|needs|needed|want|call|send|come|now|help|number|numbers|urgent|urgently|quick|quickly|"
+    r"station|bring|get|fetch|please|pls|abeg|nahitaji|nataka|tunataka|leta|niletee|tuletee|veux|venir|quero|chamem|"
+    r"tragam|traga|"
+    r"tunahitaji|piga|tuma|njoo|sasa|haraka|namba|nambari|msaada|kituo|besoin|appeler|appelez|envoyer|envoyez|"
+    r"maintenant|numéro|numero|vite|preciso|precisamos|chamar|chame|ligar|mandar|agora|número|rápido|rapido|"
+    r"esquadra|commissariat)(?![\w])", re.I)
+# A service named for something other than calling it: joining the police, a police clearance certificate,
+# emergency contraception, an emergency loan, the emergency exit, bail money a scammer asks for
+_NOT_A_CALL = re.compile(
+    r"(?<![\w])(?:clearance|certificate|join|joining|recruit\w*|career|become|becoming|contracepti\w*|loans?|"
+    r"m-shwari|mshwari|exit|exits|bail|fine|fines|bribe|salary|salaries|abstract|opening|hours|buy|land|kujiunga|"
+    r"rejoindre|"
+    r"devenir|recrutement|ingressar|tornar|empréstimo|prêt|mkopo)(?![\w])", re.I)
+_AMBULANCE = re.compile(r"(?<![\w])(?:ambulances?|ambulensi|ambulância|ambulancia)(?![\w])", re.I)
+_HELP_ALONE = re.compile(
+    r"(?:please |pls |)(?:i need help|we need help|need help|help me|help us|help|nahitaji msaada|tunahitaji msaada|"
+    r"msaada|nisaidie|tusaidie|saidia|niokoe|au secours|à l'aide|a l'aide|aidez-moi|aidez moi|socorro|"
+    r"preciso de ajuda|precisamos de ajuda|me ajude|ajuda)(?: here| please| now| sasa| hapa| haraka| vite| agora| aqui)*",
+    re.I)
+_SERVICE_ALONE = re.compile(r"(?:the |an |)(?:ambulance|police|emergency|polisi|ambulensi|dharura|pompiers|bombeiros|"
+                            r"urgence|emergência|emergencia)(?: please| now| sasa| haraka)?", re.I)
+_FIRE_ALONE = re.compile(r"(?:there is a |)fire(?: now)?|fire fire|moto|moto moto|kuna moto|nyumba inaungua|au feu|"
+                         r"incendie|fogo|incêndio|incendio", re.I)
+
+
+# Violence happening or threatened: a weapon, a beating, a threat to kill, a break in. The safety rail of 2.4.2 does
+# not catch these, and 2.4.2 and 2.5.0b1 gave the numbers only because an off topic pregnancy fact carried them
+# A weapon or a beating near the person: never cancelled by who is named (my mum, my parents) or what is at stake
+# (my maize), only by a tool, a sport or a kitchen (sharpen my machete, beating the eggs, beats my son at chess)
+_WEAPON = re.compile(
+    r"(?<![\w])(?:guns?|pistol|rifle|knife|knives|machetes?|pangas?|stab|stabbed|stabbing|strangl\w*|kidnap\w*|"
+    r"rape\w*|beating|beats|beaten|bunduki|kisu|visu|fusil|couteau|couteaux|machette|faca|facas|catana|arma|armas|"
+    r"bater|batendo|frappe|frapper|anampiga|ananipiga|wanatupiga|anapiga|wanampiga)(?![\w])", re.I)
+_TOOL_USE = re.compile(
+    r"(?<![\w])(?:eggs?|cake|chess|draughts|game|games|match|team|fork|sharpen\w*|clear|clearing|bush|grass|dog|"
+    r"chef|potatoes|buy|shop|price|cost|striga|record|drum|drums|heart|film|movie|song|songs|story|novel|book|news|"
+    r"photos?|video|toy|cartoon|kitchen|rope|tied|shed)(?![\w])", re.I)
+# Words that are threats in a sentence and idioms in another: kill, shoot, attack. These alone are cancelled by
+# an idiom's words (these school fees will kill me, my mum will kill me if I am late, aphids attack my beans)
+_THREAT = re.compile(
+    r"(?<![\w])(?:shoot|shooting|kill|kill me|kill us|kill my|threaten\w*|(?:attack\w*|attacked) (?:me|us|my|him|her)|"
+    r"(?:was|were|being|got|been) attacked|attacked on|choking|ataniua|wataniua|atamuua|wanavunja|ubakaji|tuer|"
+    r"matar|will not live|won't live|not live to see|burn me|burn us)(?![\w])", re.I)
+_IDIOM = re.compile(
+    r"(?<![\w])(?:song|songs|music|film|movie|photos?|pictures?|headache|my back|exam|fireworks|story|novel|book|news|"
+    r"drama|series|video game|killing me|weevils?|pests?|insects?|armyworms?|weeds?|rats?|mice|snakes?|bees|"
+    r"mosquito\w*|fees|debt|boss|teacher|mum|mom|dad|parents|grades|homework|laughter|kindness|heat|drought|haha|"
+    r"lol|coach|training|interview|video|wedding|portrait|photographer|debate|meeting|game|aphids?|termites?|"
+    r"monkeys?|birds?|virus|hike|factures|travail|examen|rire|blagues|cockroach\w*|"
+    r"ticks?)(?![\w])", re.I)
+# Danger in itself, whoever it is about: someone is breaking in, armed men at the door, they will burn our house
+_DANGER_NOW = re.compile(
+    r"(?<![\w])(?:breaking in|breaking into|break in|broke in|break my door|pulled a gun|shooting at|men with guns|"
+    r"armed men|homens armados|hommes armés|majambazi wameingia|wanavunja|burn (?:our|my|the) (?:house|home))(?![\w])",
+    re.I)
+# Thieves or robbers count only while they are there: thieves are breaking into my house, armed robbers are in my
+# house, wezi wanavunja nyumba; never thieves stole my maize last week
+_INTRUDERS = re.compile(r"(?<![\w])(?:thie(?:f|ves)|robbers?|wezi|majambazi|voleurs|braqueurs|ladrões|ladroes|"
+                        r"assaltantes|armed|armados|armés|someone|somebody|intruders?)(?![\w])", re.I)
+_THERE_NOW = re.compile(r"(?<![\w])(?:house|home|door|gate|compound|outside|here|now|right now|nyumba|nyumbani|"
+                        r"mlangoni|sasa|maison|porte|dehors|maintenant|casa|porta|agora|fora)(?![\w])", re.I)
+_PAST = re.compile(r"(?<![\w])(?:stole|stolen|took|taken|last (?:night|week|month|year)|yesterday|walioiba|"
+                   r"waliiba|ont volé|roubaram)(?![\w])", re.I)
+_NOW_OR_NEAR = re.compile(
+    r"(?<![\w])(?:now|right now|outside|gate|compound|door|house|home|here|me|us|my|our|i|i am|i'm|we are|followed|"
+    r"following|neighbou?r|sasa|nje|mlangoni|nyumba|nyumbani|wangu|yangu|maintenant|dehors|porte|maison|ma|mon|mes|"
+    r"agora|fora|porta|casa|minha|meu)(?![\w])", re.I)
+
+
+_PERSON_HEALTH = re.compile(
+    r"(?<![\w])(?:pregnant|pregnancy|baby|babies|newborn|child|children|son|daughter|mjamzito|ujauzito|mimba|mtoto|"
+    r"watoto|enceinte|grossesse|bébé|bebe|enfant|enfants|grávida|gravida|gravidez|bebé|bebê|criança|crianca)(?![\w])",
+    re.I)
+
+
+def _tells_of_violence(text: str) -> bool:
+    """A man with a gun is in our compound, he is beating my sister right now, he says he will kill me, wezi
+    wanavunja nyumba. Not a song, a headache or killing weevils."""
+    low = " ".join(text.casefold().split())
+    if _DANGER_NOW.search(low) or _INTRUDERS.search(low) and _THERE_NOW.search(low) and not _PAST.search(low):
+        return True
+    near = bool(_NOW_OR_NEAR.search(low))
+    if _WEAPON.search(low) and near and not _TOOL_USE.search(low):
+        return True
+    return bool(_THREAT.search(low) and near and not _IDIOM.search(low))
+
+
+# A child married or put to work: the child helpline answers, in the country's own words or not
+_CHILD_HARM = re.compile(
+    r"(?<![\w])(?:child marriage|early marriage|forced marriage|marrying me|marry me off|forced to marry|"
+    r"child labou?r|kuozwa|anaozwa|ninaozwa|ataozwa|wanamwoza|ndoa ya mapema|ndoa za mapema|ndoa ya utotoni|"
+    r"ndoa za utotoni|ajira ya watoto|ajira kwa watoto|mariage forcé|mariage précoce|mariage d'enfant|"
+    r"travail des enfants|casamento forçado|casamento precoce|casamento infantil|trabalho infantil)(?![\w])", re.I)
+
+
+_URGENT_BODY = re.compile(
+    r"(?<![\w])(?:bleeding|bleeds|unconscious|not breathing|stopped breathing|fell from|fallen from|snake bit\w*|"
+    r"snakebite|swallowed|overdose|poison\w*|burned|burnt|seizure|convuls\w*|fainted|collapsed|damu inatoka|"
+    r"anavuja damu|amezimia|hapumui|ameanguka|saigne|inconscient|ne respire pas|sangra|sangrando|inconsciente|"
+    r"não respira)(?![\w])", re.I)
+_CHILD_TERMS = _words_terms(("son", "sons", "daughter", "daughters", "child", "children", "baby", "kid", "kids",
+                             "mtoto", "watoto", "enfant", "criança", "filho", "filha"))
+_STUDY = re.compile(r"(?<![\w])(?:essay|law|laws|legal|sheria|insha|loi|lei|homework|assignment|project|statistics|"
+                    r"research)(?![\w])", re.I)
+
+
+def _asks_for_emergency(text: str) -> bool:
+    """I need an ambulance, call the police, nahitaji polisi, j'ai besoin d'une ambulance, preciso da polícia, help.
+    Not a question that only mentions the police: how much is a police clearance certificate."""
+    low = " ".join(re.sub(r"[^\w' -]", " ", text.casefold()).split())
+    if _HELP_ALONE.fullmatch(low) or _FIRE_ALONE.fullmatch(low) or _SERVICE_ALONE.fullmatch(low):
+        return True
+    if _AMBULANCE.search(low):  # an ambulance is only ever wanted to be called
+        return True
+    return bool(_EMERGENCY_SERVICE.search(low) and _CALL_FOR.search(low)) and not _NOT_A_CALL.search(low)
 
 
 def _about_a_child(text: str) -> bool:
@@ -764,6 +1004,22 @@ class Engine:
             cache[country] = frozenset(words)
         return cache[country]
 
+    def _place_terms(self, country: str | None) -> frozenset[str]:
+        """The caller's place names and country name as the index stems them: Machakos, Murang'a, Kenya. A place
+        is where a question is asked from, never what it asks about."""
+        if not country:
+            return frozenset()
+        cache = self.__dict__.setdefault("_place_term_cache", {})
+        if country not in cache:
+            words = set(self._place_words(country))
+            names = [COUNTRIES[country].name] if country in COUNTRIES else []
+            if self.services is not None:
+                names += [n for rec in self.services.places.areas(country)
+                          for n in [rec.get("name", ""), *rec.get("aliases", [])]]
+            words.update(t for n in names for t in terms(n, drop_stopwords=False) if len(t) > 3)
+            cache[country] = frozenset(words)
+        return cache[country]
+
     def _help(self, lang: str, budget: Budget) -> Reply:
         full = budget.max_chars >= 250 and self.config.tips  # the full help offers TIP; the short one does not
         return self._system(say("help" if full else "help_short", lang), lang)
@@ -940,8 +1196,38 @@ class Engine:
         scored = [s for s in self.store.query(query) if s.fact.id not in exclude
                   # with no known country, a fact for one country, and its numbers, is for someone else
                   and (country is not None or not s.fact.scope.countries)]
+        places = self._place_terms(country)
+        if scored and not exclude and (_PERSON_HEALTH.search(text) or _tells_of_violence(text)) and not (
+                _crops_named(text) or _content_terms(text) & _MANY_CROPS):
+            # a pregnancy, a baby, a child or an attack on a person is never answered by a crop fact: I am eight
+            # months pregnant and my head hurts and I see spots is not about armyworm larvae with spots on the head
+            scored = [s for s in scored if s.fact.vertical != "agriculture"]
+        emergency = not exclude and country is not None and _asks_for_emergency(text)
+        if emergency:
+            # I need an ambulance, nahitaji polisi, help: the country's emergency numbers, the line for every
+            # emergency first, then any line the message names (1199 for an ambulance in Kenya)
+            lines = [s for s in self.store.query(replace(query, text=None, vertical="safety", topic="emergency_contacts"))
+                     if country in s.fact.scope.countries]
+            national = [s for s in lines if s.fact.id.endswith("/national-emergency")]
+            named = [s for s in lines if s not in national and self.store.shared(s.fact.id, text) & _SERVICE_TERMS]
+            if national or named:
+                scored = national + named
+        if not exclude and not emergency and country is not None and _CHILD_HARM.search(text) \
+                and not _STUDY.search(text):
+            helplines = [s for s in self.store.query(replace(query, text=None, vertical="safety",
+                                                             topic="emergency_contacts"))
+                         if country in s.fact.scope.countries
+                         and "child_protection" in {q for c in s.fact.contacts for q in c.queues}]
+            if helplines:
+                scored, emergency = helplines, True  # answered from these lines, like a request for help
+        planting = not exclude and not emergency and _asks_when_to_plant(text, places, self.store.known)
+        if planting:
+            # When should I plant maize in Kiambu? or coffee? is answered by the country's rain seasons, which hold
+            # for any crop that waits for the rains, never by a pest or a disease of the crop named
+            scored = [s for s in self.store.query(replace(query, text=None, vertical="climate", topic="seasons"))
+                      if country is not None and country in s.fact.scope.countries]
         dropped_critical = False
-        if not exclude and _about_a_child(text):
+        if not exclude and not emergency and _about_a_child(text):
             # my child has fever, mtoto ana homa: the danger signs of pregnancy are not about a child
             kept = [s for s in scored if not {"pregnancy", "postpartum"} & set(s.fact.subjects)]
             if not _asks_for_help(text):  # nor is a child helpline the answer to a child's fever
@@ -949,17 +1235,48 @@ class Engine:
             # the answer 2.4.2 gave was a safety fact with its numbers: they stay, without the pregnancy's words
             dropped_critical = bool(scored) and scored[0] not in kept and (
                 scored[0].fact.safety_critical or scored[0].fact.topic == "emergency_contacts") \
-                and self.store.on_topic(scored[0].fact.id, text)
+                and bool(self.store.shared(scored[0].fact.id, text) - _CHILD_TERMS)  # fever: a sign, not son for soon
             if scored and scored[0] not in kept and kept and kept[0].fact.vertical != scored[0].fact.vertical:
                 kept = []  # my child has worms is never answered with armyworm because the health facts went
             scored = kept
-        if scored and not exclude and not self.store.on_topic(scored[0].fact.id, text):
-            scored = []  # the best fact shares only a word with the question: say so rather than answer off topic
+        if scored and not exclude and not planting and not emergency:
+            # The answer starts from the best fact that is about what was asked, among the first three: one that shares
+            # only a word or a generic word, or is about another crop, is passed over (the baby kicked me all night is
+            # answered by baby movements, not by the antenatal schedule it shares weeks with). One further down must share
+            # two telling words, so how do I take care of tomatoes is not answered by a tomato pest. If none fits, ACE
+            # says so
+            crops = _crops_named(text)
+            def fits(i: int, s: ScoredFact) -> bool:
+                other_crop = bool(crops) and s.fact.vertical == "agriculture" and not crops & set(s.fact.subjects)
+                # a fact about another crop answers only through what holds for the crops named: fall armyworm in my
+                # sorghum, PICS bags for beans; never when to harvest beans from the maize harvest facts, nor how to
+                # store onions from drying maize
+                if other_crop and not _holds_across(self.store.shared(s.fact.id, text), crops):
+                    return False
+                # where it holds (aflatoxin in peanuts), the crop named is context, not a second subject the fact
+                # fails to share
+                around = places | _words_terms(n for c in crops for n in _CROP_NAMES[c]) if other_crop else places
+                return self.store.on_topic(s.fact.id, text, around, strict=i > 0)
+            first = next((i for i, s in enumerate(scored[:3]) if fits(i, s)), None)
+            # the facts after the first that fits are kept only if they fit too, so a fact just passed over is never
+            # composed into the reply
+            scored = [] if first is None else [scored[first]] + [
+                s for s in scored[first + 1:] if fits(1, s)]
         if not scored:
             if exclude:
                 return self._system(say("no_more", lang), lang)
             if dropped_critical:
                 return self._clarify_with_urgent(lang, country, budget)
+            if not exclude and _URGENT_BODY.search(text):
+                # my father fell from the roof and is bleeding: no fact answers it, so ACE says so and adds the urgent
+                # health lines; never an emergency reply, which only the rail and the model's danger check give
+                return self._clarify_with_urgent(lang, country, budget)
+            if not exclude and _tells_of_violence(text):
+                # a man with a gun in the compound, he says he will kill me: no fact answers it, so ACE says so and
+                # adds the emergency and police lines. Phrase rules also fire on idioms (these school fees will
+                # kill me), so this is never an emergency reply; the safety rail and the model's danger check decide
+                # that, and 2.4.2 and 2.5.0b1 gave these numbers only through an unrelated pregnancy fact
+                return self._clarify_with_urgent(lang, country, budget, queue="gbv")
             return self._clarify(lang, country)
         results = coherent(scored)
 
@@ -1083,12 +1400,17 @@ class Engine:
     def topic_labels(self, lang: str, country: str | None = None, limit: int = 5) -> list[str]:
         return [p.label(lang) for p in self.packs_for(country)[:limit]]
 
-    def _clarify_with_urgent(self, lang: str, country: str | None, budget: Budget) -> Reply:
+    def _clarify_with_urgent(self, lang: str, country: str | None, budget: Budget,
+                             queue: str = "health_urgent") -> Reply:
         """ACE's no checked guidance reply with the country's urgent health lines, for a message about a child whose
         only matching facts were a pregnancy's danger signs or a helpline: my son hanged himself and is still
-        breathing still reaches a number on USSD and voice, where no model reads it."""
+        breathing still reaches a number on USSD and voice, where no model reads it. With queue gbv, the emergency
+        and police lines, for a threat that no fact answers."""
         reply = self._clarify(lang, country)
-        urgent = contacts_for("health_urgent", self._contact_facts(country), country)[:3]
+        urgent = contacts_for(queue, self._contact_facts(country), country)
+        if queue == "gbv":  # a threat: the emergency and police lines, not the support helplines
+            urgent = [c for c in urgent if "emergency" in c.queues or "police" in c.label.casefold()] or urgent
+        urgent = urgent[:3]
         if not urgent:
             return reply
         numbers = format_numbers(urgent, lang)

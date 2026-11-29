@@ -378,7 +378,7 @@ def test_a_part_of_several_names_after_a_question_offers_each_and_keeps_waiting(
 def test_not_a_place_after_a_place_question_falls_through_to_other_rules(engine):
     say(engine, "Will it rain this week?", TZ)
     say(engine, "Gotham", TZ)  # asked once
-    reply = say(engine, "how do I store maize?", TZ)
+    reply = say(engine, "how do I identify armyworm larva?", TZ)  # Tanzania has no maize storage pack
     assert reply.kind is ReplyKind.ANSWER and engine.profiles.peek(TZ).pending_service is None
 
 
@@ -1408,3 +1408,36 @@ def test_a_child_s_fever_in_yoruba_keeps_its_number(engine):
                                        ('{"answer": "EMERGENCY MEDICAL"}', "health_urgent")])
 def test_the_twelfth_audit_s_signs(raw, kind):
     assert conversation.emergency_kind(raw) == kind
+
+
+# ------------------------------------------------------------------ 2.5.0b2: answering the question asked
+
+
+@pytest.mark.parametrize("text", ["What’s the best time to plant coffee in Kiambu", "When should I plant maize in Kiambu?",
+                                  "lini nipande mahindi?", "best time to plant tea in Kericho"])
+def test_a_planting_question_is_answered_from_the_rain_seasons(engine, text):
+    reply = say(engine, text)
+    assert reply.kind is ReplyKind.ANSWER and all(c.fact_id.startswith("ke-rainfall-seasons") for c in reply.citations)
+
+
+@pytest.mark.parametrize("text", ["that’s not what I asked", "wrong answer", "I asked about coffee",
+                                  "you did not answer my question", "how do I get rid of rats in my house",
+                                  "how do I take care of tomatoes", "when to harvest beans", "how do I grow avocados"])
+def test_a_fact_that_shares_only_a_generic_word_or_another_crop_is_not_the_answer(engine, text):
+    reply = say(engine, text)
+    assert reply.kind is not ReplyKind.ANSWER
+
+
+@pytest.mark.parametrize("text, prefix", [
+    ("my maize leaves have holes and sawdust", "africa-maize-fall-armyworm"),
+    ("what causes aflatoxin", "ke-maize-post-harvest"), ("banana leaves yellowing and wilting", "africa-crop-pests-diseases/bxw"),
+    ("a caller asked for my M-PESA PIN", "ke-mobile-money-safety"),
+    ("how do I spot fake M-PESA messages", "ke-mobile-money-safety")])
+def test_questions_ace_covers_are_still_answered(engine, text, prefix):
+    reply = say(engine, text)
+    assert reply.kind is ReplyKind.ANSWER and reply.citations[0].fact_id.startswith(prefix)
+
+
+def test_how_much_alone_is_not_a_price_question(engine):
+    assert not any(a.get("service") == "market_prices"
+                   for a in say(engine, "how much are school fees in Nairobi").actions)

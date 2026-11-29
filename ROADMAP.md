@@ -22,7 +22,7 @@
 
 The design is published in [docs/v2](docs/v2/README.md). Every service covers every country by default and names the gap wherever open data does not exist.
 
-### 2.5 preview (2.5.0b1, 29 November 2026): one conversation
+### 2.5 preview (2.5.0b1 and 2.5.0b2, 29 November 2026): one conversation
 
 - [x] Follow-ups by rule on every channel: another place, a place that is part of several names offered as choices, a place ACE does not know asked about, the same place tomorrow, another food, another service for the same place
 - [x] The conversation keeps its language until the person switches, and a first English question from a Swahili speaking country is answered in English
@@ -31,7 +31,9 @@ The design is published in [docs/v2](docs/v2/README.md). Every service covers ev
 - [x] Suggested next questions read from the person's intent on WhatsApp and RCS in English, French and Portuguese, and two services for the same place otherwise
 - [ ] Rebuild the safety rail against a fresh held-out set in every language, written by people who never saw the rules: on the 2.5 auditors' sentences the 2.4.2 rail raises false alarms on many idioms and misses most threats it was not written for, and every phrase added during the 2.5 audits caught more threats only by firing on new idioms. Candidates from the audits: threats to kill from a person in English, French and Portuguese, a person who will not wake or is not moving, a missing child, stroke signs, a swallowed battery or acid, a child being married off
 - [ ] General answers and suggestions in more languages, each once ACE blocks all of its number, money, medicine and dose words and a fluent speaker has reviewed the list (Swahili, Arabic and Hausa first)
-- [ ] Off topic answers found by the 2.5 audits that predate it: a child nutrition question in Swahili, check-ups for a pregnant daughter and reporting child labour each draw an unrelated fact
+- [ ] Off topic answers found by the 2.5 audits that predate it: a child nutrition question in Swahili and check-ups for a pregnant daughter draw an unrelated fact (reporting child labour was fixed in 2.5.0b2)
+- [x] 2.5.0b2: ACE answers the question asked. A fact must share what a question is about, not only how it asks; a planting question gets the rain seasons; a request for an ambulance or the police gets the emergency numbers on every channel, and so does a threat that no fact answers; a pregnancy is never answered by a crop fact; a labelled relevance set of 125 questions runs in the tests
+- [ ] Planting season facts beyond Kenya, and coffee and beans packs, so planting questions outside Kenya get an answer
 - [x] Speech input on the phone through the phone's own recognition, with read aloud where the device has a voice
 - [ ] A speech benchmark on WAXAL: how well Google speech recognition hears each ACE language it covers, before ACE takes voice notes on a real line
 - [ ] The nine languages with no Google speech recognition (Nigerian Pidgin, Bemba, Kirundi, Akan, Ewe, Dyula, Mooré, Pular, Tigrinya): evaluate speech models fine-tuned on WAXAL where one exists (WAXAL-NET lists a Whisper model for Akan, whose licence is still to be confirmed), with fluent speaker review before any goes live

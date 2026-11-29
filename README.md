@@ -12,7 +12,7 @@ ACE answers the questions that matter to people who will never install an app: a
 
 **Reach by default, richer by choice.** USSD, SMS and voice are the default, because they reach every phone with no app and no data. People with a smartphone and data can choose WhatsApp, or RCS where their carrier supports it, to see the sources under every answer, with suggested replies on RCS; RCS falls back to SMS, so a reply never depends on RCS. Other services and AI assistants connect through the API and MCP.
 
-**Release 2.5 preview (2.5.0b1, 29 November 2026)** makes ACE one conversation: follow-ups such as what about Zanzibar? or tomorrow? continue the thread in the same language, ACE suggests the next question (reply buttons on WhatsApp, chips on RCS), the phone takes speech through the phone's own recognition, and where ACE has no source a model adds general knowledge in English, French and Portuguese only after saying so, marked as not checked by ACE and dropped when it holds a figure, a number word, money, a common medicine or a link ([docs/conversation.md](docs/conversation.md)). Twelve independent audits shaped these limits; the word lists are not complete, so the narrow scope and the label carry the rest. On SMS, WhatsApp, RCS and apps, a model now checks each message for danger, in any language, before ACE answers from its sources. The safety rail is 2.4.2's, unchanged: phrases tried during the audits to widen it fired on new idioms, so they wait for a rail rebuild tested on a fresh held-out set.
+**Release 2.5 preview (2.5.0b1 and 2.5.0b2, 29 November 2026)** makes ACE one conversation: follow-ups such as what about Zanzibar? or tomorrow? continue the thread in the same language, ACE suggests the next question (reply buttons on WhatsApp, chips on RCS), the phone takes speech through the phone's own recognition, and where ACE has no source a model adds general knowledge in English, French and Portuguese only after saying so, marked as not checked by ACE and dropped when it holds a figure, a number word, money, a common medicine or a link ([docs/conversation.md](docs/conversation.md)). Twelve independent audits shaped these limits; the word lists are not complete, so the narrow scope and the label carry the rest. On SMS, WhatsApp, RCS and apps, a model now checks each message for danger, in any language, before ACE answers from its sources. The safety rail is 2.4.2's, unchanged: phrases tried during the audits to widen it fired on new idioms, so they wait for a rail rebuild tested on a fresh held-out set. 2.5.0b2 makes ACE answer the question asked: a fact must share what a question is about, not only how it asks, so What is the best time to plant coffee in Kiambu gets Kenya's rain seasons rather than armyworm scouting, and a request for an ambulance or the police gets the country's emergency numbers on every channel.
 
 **Release 2.4 preview (2.4.0b1 to 2.4.2, 27 November 2026)** is ACE as a public product: try it at [ace.korext.com](https://ace.korext.com) on a simulated phone, call the API or connect an assistant over MCP, or stand up the same stack with [deploy/gcp](deploy/gcp/README.md). The safety rail adds fire, drowning, stabbing and road accidents in all 32 languages, and an answer must be on the question's topic. 2.4.1, after a final independent audit, adds the common emergencies the rail missed (a heart attack, a stroke, choking, hanging, poison taken), keeps every number on an Arabic USSD screen, asks about a place ACE does not know instead of reusing the last one, and caps the cloud bill. 2.4.2 sends HTTP visitors to the same page on HTTPS with no port in the address.
 
@@ -201,7 +201,7 @@ cd african-context-engine
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-pytest                                   # 1,641 tests, about eight minutes
+pytest                                   # 1,934 tests, about eleven minutes
 ace demo                                 # one person, four channels, one memory
 ace services                             # the V2 services and their coverage in each country
 ace ask "bei ya mahindi Mwanza" --phone +255711000001
@@ -211,7 +211,7 @@ ace scam "Your SIM is registered twice. Send your M-PESA PIN to confirm"
 ace serve                                # open http://127.0.0.1:8000 to try ACE on a simulated phone
 ```
 
-The preview wheel is attached to the [v2.5.0b1 release](https://github.com/tbrunoh/african-context-engine/releases). Publishing to PyPI waits on a one time trusted publisher setup by the maintainer. Connect a real shortcode in [docs/channels.md](docs/channels.md). Add a language model in [docs/architecture.md](docs/architecture.md#language-models).
+The preview wheel is attached to the [v2.5.0b2 release](https://github.com/tbrunoh/african-context-engine/releases). Publishing to PyPI waits on a one time trusted publisher setup by the maintainer. Connect a real shortcode in [docs/channels.md](docs/channels.md). Add a language model in [docs/architecture.md](docs/architecture.md#language-models).
 
 ## How it works
 

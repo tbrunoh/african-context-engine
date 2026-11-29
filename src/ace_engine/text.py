@@ -60,6 +60,10 @@ _EN_MARKERS = frozenset(
     "the and is are my what how when where why please help with have this that your "
     "maize child money sick blood thank".split()
 )
+# Words people use for ACE's services that no other ACE language shares except Nigerian Pidgin, which uses them too:
+# they show English only where Pidgin is not on offer, so a Pidgin message in Nigeria is never read as English for them.
+_EN_SERVICE_MARKERS = frozenset(
+    "will rain weather forecast price prices tomorrow today nearest hospital clinic warning warnings".split())
 
 
 ACTION_CUES_BUILT_IN = (
@@ -150,7 +154,12 @@ _MARKER_WEIGHT = {code: int(loc.meta.get("marker_weight", 1)) for code, loc in i
 
 
 def _marker_counts(toks: list[str], candidates) -> dict[str, int]:
-    return {code: _MARKER_WEIGHT.get(code, 1) * sum(t in _MARKERS.get(code, ()) for t in toks) for code in candidates}
+    candidates = list(candidates)
+    counts = {code: _MARKER_WEIGHT.get(code, 1) * sum(t in _MARKERS.get(code, ()) for t in toks) for code in candidates}
+    # ...and only when no other language shows a marker: hospital iko wapi? is Swahili with an English word in it
+    if "en" in counts and "pcm" not in candidates and not any(n for c, n in counts.items() if c != "en"):
+        counts["en"] += _MARKER_WEIGHT.get("en", 1) * sum(t in _EN_SERVICE_MARKERS for t in toks)
+    return counts
 
 
 def script_language(text: str, allowed: tuple[str, ...] | None = None) -> str | None:

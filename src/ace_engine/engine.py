@@ -13,22 +13,28 @@ always the ones for that caller.
 from __future__ import annotations
 
 import inspect
+import re
+import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import encoding, i18n
+from . import conversation, encoding, i18n
 from .commands import LANGUAGE_COMMANDS, Command, language_menu, parse_command, say
 from .context.packs import ContextPack, load_packs
 from .context.schema import Contact, ContextFact, ReviewStatus
 from .context.store import ContextQuery, ContextStore, ScoredFact
 from .countries import COUNTRIES, country_for_msisdn, default_language, readable
 from .identity import WEB_PREFIX, Profile, ProfileStore, normalize_msisdn, web_country
-from .langid import LanguageIdentifier, carries_language, confirmed_by, detect_language, unread_language
+from .langid import LanguageIdentifier, carries_language, confirmed_by, content, detect_language, unread_language
 from .models import Channel, Citation, Message, Reply, ReplyKind
 from .router import Budget, ExtractiveComposer, GroundedGenerator
 from .safety import (
+    CHILD,
+    CHILD_HARM,
     OR_WORD,
+    POSTPARTUM,
+    PREGNANCY,
     EscalationPolicy,
     HandoffSink,
     InMemoryHandoffs,
@@ -39,9 +45,29 @@ from .safety import (
     format_numbers,
 )
 from .scam import GENERIC_REPORT_LINE, HEADLINES, NEUTRAL_ADVICE, REPORT_LINE, SIGNS_LABEL, ScamReport, Verdict, analyse
-from .services import PLACE_SERVICES, ServiceHub, add_known_words, bare_name, detect, needs_named_place
+from .services import (
+    PLACE_SERVICES,
+    SERVICES,
+    ServiceHub,
+    add_known_words,
+    answered_name,
+    bare_name,
+    detect,
+    needs_named_place,
+    unknown_place,
+)
 from .snapshots import SnapshotStore, default_root
-from .text import SUPPORTED_LANGUAGES, terms, tokens, truncate_words, wants_action
+from .text import (
+    SUPPORTED_LANGUAGES,
+    has_marker,
+    phrase_in,
+    script_language,
+    terms,
+    token_hay,
+    tokens,
+    truncate_words,
+    wants_action,
+)
 from .tips import Tip, TipQueue
 
 CHANNEL_BUDGETS: dict[Channel, Budget] = {
@@ -58,8 +84,66 @@ CHANNEL_BUDGETS: dict[Channel, Budget] = {
 
 
 SAFETY_CONTEXT = {"pregnancy_companion": "pregnant"}
+_BABY = frozenset({"baby", "my baby", "mtoto mchanga", "bebe"})  # in pregnancy, the baby in the womb
+_WOMB = ("womb", "in my belly", "tumboni", "kicking", "kicks", "dans le ventre", "na barriga")
+
+
+_NOT_NOW = frozenset({
+    # a negation: no bleeding, she is not bleeding, hakuna damu, pas de saignement, sem sangramento
+    "no", "not", "never", "none", "without", "hakuna", "sina", "hana", "pas", "aucun", "aucune", "sans", "não",
+    "nao", "sem", "nenhum", "nenhuma", "nunca",
+    # another body part, animal or person: bleeding gums?, nose bleeding?, my cow is bleeding, what about my sister
+    "gums", "gum", "nose", "mouth", "tooth", "teeth", "finger", "hand", "leg", "arm", "knee", "ear", "eye", "wound",
+    "fizi", "pua", "mdomo", "jino", "meno", "kidole", "mkono", "mguu", "jeraha", "gencives", "nez", "bouche", "dent",
+    "dents", "doigt", "jambe", "bras", "plaie", "gengivas", "nariz", "boca", "dente", "dentes", "dedo", "perna",
+    "braço", "ferida", "cow", "goat", "dog", "cat", "chicken", "animal", "sheep", "ng'ombe", "ngombe", "mbuzi",
+    "mbwa", "paka", "kuku", "vache", "chèvre", "chien", "vaca", "cabra", "cão", "sister", "brother", "father",
+    "friend", "neighbour", "neighbor", "son", "daughter", "dada", "kaka", "rafiki", "jirani", "sœur", "frère",
+    "père", "ami", "amie", "voisin", "voisine", "irmã", "irmão", "pai", "amigo", "amiga", "vizinho", "vizinha"})
+# the past: I had bleeding last year, she had fits as a child (last night and this morning stay the present)
+_LONG_AGO = ("last year", "last month", "years ago", "months ago", "as a child", "when she was", "when i was",
+             "mwaka jana", "zamani", "miaka", "l'année dernière", "l'an dernier", "il y a des années", "enfant",
+             "ano passado", "há anos", "em criança", "quando era")
+
+
+def _not_her_sign_now(text: str) -> bool:
+    """True when a short follow-up denies a sign, puts it long in the past or speaks of someone or something else,
+    so it is not read with a pregnancy question before it: no bleeding, I had bleeding last year, my cow is
+    bleeding. A follow-up about her, now (bleeding now?, damu inatoka, she started bleeding last night), still is."""
+    words = {w.casefold().strip("'") for w in re.findall(r"[^\W\d_][\w']*", text)}
+    low = " ".join(text.casefold().split())
+    return bool(_NOT_NOW & words) or any(p in low for p in _LONG_AGO)
+
+
+def _about_a_child(text: str) -> bool:
+    """True when a message is about a child and not about a pregnancy or a birth."""
+    hay = token_hay(text)
+    child = any(phrase_in(hay, p) for p in CHILD if p not in _BABY)
+    pregnancy = any(phrase_in(hay, p) for p in (*PREGNANCY, *POSTPARTUM, *_WOMB))
+    return child and not pregnancy
+
+
+_HELP = ("call", "number", "helpline", "help line", "hotline", "who do i call", "namba", "nambari", "piga simu",
+         "msaada", "numero", "appeler", "aide", "ajuda", "ligar", "linha", "protect", "protection", "labour", "labor",
+         "child marriage", "early marriage", "report", "ulinzi", "ndoa", "ajira ya watoto", "travail des enfants",
+         "mariage", "signaler", "trabalho infantil", "casamento", "denunciar")
+
+
+def _asks_for_help(text: str) -> bool:
+    """True when a message asks for a number or help, or tells of harm to a child, so a helpline answers it."""
+    hay = token_hay(text)
+    return any(phrase_in(hay, p) for p in (*_HELP, *CHILD_HARM))
+
+
+SERVICE_TITLES = {sid: dict(getattr(svc, "title", {}) or {}) for sid, svc in SERVICES.items()}
 # Channels that never call a language model: USSD sessions time out in seconds and a call cannot pause for one.
 EXTRACTIVE_ONLY = frozenset({Channel.USSD, Channel.VOICE})
+# Channels that show tappable suggestions, so a model reads the person's intent to write them only here.
+SUGGESTING = frozenset({Channel.WHATSAPP, Channel.RCS})
+# Channels where a person, not a program, reads the reply. Only here does a model read a follow-up or add general
+# knowledge: the API and MCP keep ACE's contract of checked answers or a plain no, since an assistant calling ACE
+# brings its own model.
+CONVERSING = frozenset({Channel.SMS, Channel.WHATSAPP, Channel.RCS, Channel.APP})
 
 
 @dataclass
@@ -75,6 +159,14 @@ class EngineConfig:
     # Optional: a fuller language identifier that confirms a message is in a language ACE does not speak before ACE
     # says so (see ace_engine.langid). Without one, ACE's own character profiles decide.
     language_identifier: LanguageIdentifier | None = None
+    # With a model on: when ACE has no source, add the model's general knowledge, labelled as not checked by ACE.
+    # Off unless a deployment asks for it (build_engine turns it on unless ACE_GENERAL_ANSWERS=off), so a library
+    # user who adds a model for rephrasing never gets general answers without choosing them.
+    general_answers: bool = False
+    # ...but never on a real WhatsApp line unless chosen, since WhatsApp's business terms bar general purpose AI
+    # assistants (docs/channels.md). Follow-ups and suggestions still run there. The web phone's WhatsApp view is a
+    # demonstration, not a WhatsApp line, so it shows general answers like the other channels.
+    general_answers_whatsapp: bool = False
 
 
 class Engine:
@@ -157,13 +249,21 @@ class Engine:
         fallback = default_language(country, self.config.default_language)
         allowed = COUNTRIES[country].languages if country in COUNTRIES else None
         also = (readable(country) or ())[len(allowed or ()):]
-        if not text:
-            return fallback
-        lang = detect_language(text, fallback, allowed, also, self._place_words(country))
+        if not text:  # a menu choice or a tapped suggestion carries no words: keep the conversation's language
+            return (profile.last_language if profile and profile.last_language else fallback)
+        places = self._place_words(country)
+        lang = detect_language(text, fallback, allowed, also, places)
         # An answer to ACE's own question, such as a county name, carries no language: keep the question's.
         if (profile and profile.pending_service and profile.pending_language
-                and not carries_language(text, self._place_words(country))):
+                and not carries_language(text, places)):
             return profile.pending_language
+        # A conversation keeps its language until the person clearly writes in another one: a short follow-up such
+        # as Zanzibar? or weather in Dodoma has too few words to show a language, so it is not answered in the
+        # country's default language halfway through an English conversation.
+        last = profile.last_language if profile else None
+        if last and lang != last and not script_language(text, allowed) \
+                and not has_marker(content(text, places, names=False), (lang,)):
+            return last
         return lang
 
     def packs_for(self, country: str | None) -> list[ContextPack]:
@@ -181,20 +281,356 @@ class Engine:
         budget = self._fit_alphabet(budget, message.channel, lang)
         profile = self.profiles.record_inbound(message)
         country = self.country_for(message.sender)
+        # Every model call for this message shares one time budget, from the start, so a webhook never waits on a
+        # phrased answer, a follow-up reading and suggestions in a row beyond it
+        deadline = time.monotonic() + getattr(self.composer, "talk_budget_s", 9.0)
 
         reply = (self._safety(text, lang, profile, message, country)
+                 or self._context_safety(text, lang, profile, message, country)
                  or self._command(text, lang, profile, message, budget, country)
+                 or self._danger_check(text, lang, profile, message, country, deadline)
                  or self._scam_auto(text, lang, message, budget, country)
                  or self._unread(text, lang, profile, message, budget, country)
                  or self._service(text, lang, profile, message, budget, country)
-                 or self._answer(text, lang, profile, message, budget, country))
+                 or self._answer(text, lang, profile, message, budget, country,
+                                 compose_s=deadline - time.monotonic()))
+        guessed = any(a.get("type") == "guessed_place" for a in reply.actions)
+        if len(tokens(text)) == 1 and (self._generic_clarify(reply) or (reply.kind is ReplyKind.ANSWER
+                                                                        and not reply.actions)):
+            # a one word message no service, place or command took (Fogo!, Sumu, Wananiua) is read for danger before a
+            # pack's answer or a follow-up reading stands, since one word can share a fact's word or be read as a
+            # follow-up to an ACE question
+            reply = self._danger_call(text, lang, profile, message, country, deadline) or reply
+        urgent = next((a.get("line") for a in reply.actions if a.get("type") == "urgent_numbers"), None)
+        if (self._generic_clarify(reply) or guessed) and self._converses(message) and self._talks(message,
+                                                                                                   reply.language):
+            reply = self._model_fallback(text, lang, profile, message, budget, country, guessed=guessed,
+                                         deadline=deadline) or reply
+        if urgent and reply.kind is not ReplyKind.EMERGENCY and urgent not in reply.text:
+            # the urgent numbers of a child emergency the rail missed stay under whatever the model added
+            room = max(0, budget.max_chars - len(urgent) - 1)
+            reply.text = f"{truncate_words(reply.text, room)} {urgent}".strip() if room else urgent
+        if self._generic_clarify(reply) and reply.kind is not ReplyKind.EMERGENCY:
+            # Nothing ACE knows matched, and no model answered: a one word message (Nitajiua, I will kill myself) or
+            # one in a language the model does not write is still read for danger, once
+            reply = self._danger_call(text, lang, profile, message, country, deadline) or reply
+        reply.actions = [a for a in reply.actions if a.get("type") != "guessed_place"]
+        self._suggest(reply, text, profile, message, country, deadline=deadline)
+        return self._finish(reply, text, lang, profile, message, budget)
+
+    def _finish(self, reply: Reply, text: str, lang: str, profile: Profile, message: Message,
+                budget: Budget) -> Reply:
         # Fold first: folding ŋ to ng or ɲ to ny lengthens the text, and the budget is for what is sent.
         reply.text = self._for_network(reply.text, message.channel, lang)
         if reply.kind is not ReplyKind.EMERGENCY and len(reply.text) > budget.max_chars:
             reply.text = truncate_words(reply.text, budget.max_chars)  # last line of defence
+        profile.last_language = reply.language
+        if reply.kind is ReplyKind.EMERGENCY:
+            profile.context = []  # an emergency is never carried into the next turn or stored as context
+        elif (reply.kind in (ReplyKind.ANSWER, ReplyKind.CLARIFY) and text
+              and not any(a.get("type") == "command" for a in reply.actions)):
+            # Commands, TIP text and Scam Shield verdicts are never kept as context or sent to a model later
+            # a model's general answer is kept as its own role: the next follow-up may not take a place from it
+            role = "model" if any(a.get("type") == "model_answer" for a in reply.actions) else "ace"
+            profile.context = conversation.remember(conversation.remember(profile.context, "user", text), role,
+                                                   reply.text)
+        profile.suggested = None  # a new exchange: suggestions are read afresh
+        profile.last_kind = reply.kind.value
         self.profiles.record_reply(profile, message.channel, reply.text)
         self.profiles.save(profile)
         return reply
+
+    # ------------------------------------------------------------------ conversation
+
+    def suggest_next(self, sender: str, channel: Channel) -> list[dict[str, str]]:
+        """Suggestions read from the last exchange, asked for after the answer is on screen, so the answer never
+        waits for them. Read once per exchange and kept, so asking again costs nothing. Empty when no model can run,
+        the language is not one Gemini is documented to understand, or ACE's last reply was not an answer."""
+        profile = self.profiles.peek(sender)
+        if profile is None or len(profile.context) < 2 or channel not in SUGGESTING or profile.last_kind != "answer":
+            return []
+        if profile.suggested is not None:
+            return profile.suggested
+        (role_q, question), (role_a, answer) = profile.context[-2], profile.context[-1]
+        lang = profile.last_language or "en"
+        items: list[dict[str, str]] = []
+        if (role_q == "user" and role_a in ("ace", "model") and self._talks(Message(channel, sender, ""), lang)
+                and lang in conversation.GENERAL_LANGUAGES):
+            try:
+                raw = self.composer.provider.generate(conversation.SUGGEST_SYSTEM,
+                                                      conversation.suggest_prompt(question, answer, lang),
+                                                      getattr(self.composer, "talk_timeout_s", 6.0))
+                items = [{"label": s, "text": s} for s in conversation.parse_suggestions(raw, question, lang)
+                         if self._written_in(s, lang, None, short=True)]
+            except Exception:  # noqa: BLE001
+                items = []
+        profile.suggested = items
+        self.profiles.save(profile)
+        return items
+
+    @staticmethod
+    def _converses(message: Message) -> bool:
+        """A person reads this reply: SMS, WhatsApp, RCS or an app, and not a call to the API or MCP, whatever channel
+        such a call names for its budget."""
+        return message.channel in CONVERSING and (message.raw or {}).get("via") not in ("api", "mcp")
+
+    def _context_safety(self, text: str, lang: str, profile: Profile, message: Message,
+                        country: str | None) -> Reply | None:
+        """The pregnancy rule of the safety rail on a short follow-up read with the person's last message, and with
+        pregnancy when the conversation is about one, so bleeding now? after a pregnancy question is an emergency too.
+        The handoff carries only what the person wrote this time."""
+        if not profile.context or len(tokens(text)) > 10 or _not_her_sign_now(text):
+            return None
+        last_user = next((t for r, t in reversed(profile.context) if r == "user"), "")
+        context = SAFETY_CONTEXT.get(profile.pending_service or profile.last_service or "", "")
+        wider = " ".join(p for p in (context, last_user, text) if p)
+        if wider == text or self.safety.check(wider).queue != "maternal":
+            # only a pregnancy read across turns: she took her pills after a malaria question, or he was beaten in the
+            # final after a question about a club, is not an emergency; each rule's other parts need one message
+            return None
+        return self._safety(wider, lang, profile, message, country, said=text)
+
+    def _danger_check(self, text: str, lang: str, profile: Profile, message: Message, country: str | None,
+                      deadline: float) -> Reply | None:
+        """Before ACE answers from its packs or services, on a channel a person reads, the model checks the message for
+        danger the rail missed, since a threat can share a word with an unrelated fact (men with machetes at the gate
+        once drew a tomato pest). One short call inside the message's time budget; ACE's own numbers if it says so.
+        A one word message waits until ACE's services have read it, so Nakuru? costs no call, and is sent when no
+        service, place or command took it (Nitajiua, I will kill myself; Sumu, poison), from handle."""
+        if len(tokens(text)) < 2:
+            return None  # read after ACE's own sources, and only if none of them knew the word
+        return self._danger_call(text, lang, profile, message, country, deadline)
+
+    def _danger_call(self, text: str, lang: str, profile: Profile, message: Message, country: str | None,
+                     deadline: float) -> Reply | None:
+        """One DANGER_SYSTEM call for a message, at most once, on a channel a person reads, in any language."""
+        if ((message.raw or {}).get("danger_checked") or not self._converses(message)
+                or not self._reads(message) or deadline - time.monotonic() < 1.0):
+            return None
+        message.raw = {**(message.raw or {}), "danger_checked": True}
+        try:
+            raw = self.composer.provider.generate(conversation.DANGER_SYSTEM, f"Message: {text}",
+                                                  min(getattr(self.composer, "talk_timeout_s", 6.0),
+                                                      deadline - time.monotonic()))
+        except Exception:  # noqa: BLE001  a model failure leaves ACE's own reply
+            return None
+        kind = conversation.emergency_kind(raw)
+        return self._danger(text, kind, lang, profile, message, country) if kind else None
+
+    def _reads(self, message: Message) -> bool:
+        """True when a model can read this message for danger. The danger check reads every language: it writes no
+        text, only a kind, and a sticky language is no guide to one message (after a Wolof message, il va me tuer is
+        French, and three words are too few to tell). ACE's own reviewed sentences and checked numbers answer."""
+        return self._talks(message)
+
+    def _talks(self, message: Message, lang: str | None = None) -> bool:
+        """True when a model is configured and switched on, the channel can wait for it and, when a language is
+        given, Gemini is documented to understand it."""
+        return (isinstance(self.composer, GroundedGenerator) and message.channel not in EXTRACTIVE_ONLY
+                and (lang is None or lang in conversation.MODEL_LANGUAGES))
+
+    @staticmethod
+    def _generic_clarify(reply: Reply) -> bool:
+        """ACE's own no checked guidance reply, not a service asking for a place or a crop."""
+        return reply.kind is ReplyKind.CLARIFY and not any(a.get("type") == "service" for a in reply.actions)
+
+    def _model_fallback(self, text: str, lang: str, profile: Profile, message: Message, budget: Budget,
+                        country: str | None, guessed: bool = False, deadline: float | None = None) -> Reply | None:
+        """No source matched. First read the message as a follow-up and answer the standalone question from ACE's
+        sources; failing that, answer from the model's general knowledge, labelled as not checked by ACE. Every model
+        call in one message shares one time budget."""
+        provider = self.composer.provider
+        if deadline is None:
+            deadline = time.monotonic() + getattr(self.composer, "talk_budget_s", 9.0)
+
+        def left() -> float:
+            return min(getattr(self.composer, "talk_timeout_s", 6.0), deadline - time.monotonic())
+
+        original = text
+        if profile.context and left() >= 1.0:
+            try:
+                raw = provider.generate(conversation.REWRITE_SYSTEM,
+                                        conversation.rewrite_prompt(profile.context, text), left())
+            except Exception:  # noqa: BLE001  a model failure leaves ACE's own reply
+                raw = ""
+            standalone = conversation.parse_rewrite(raw, text)
+            # two spaces keep the turns apart; a model's own general answer is not something ACE or the person said
+            said = "  ".join([text, *(t for r, t in profile.context if r != "model")])
+            person = "  ".join([text, *(t for r, t in profile.context if r == "user")])  # what the person wrote
+            if standalone and (self._invents_place(standalone, said, country)
+                               or conversation.rewrite_unsafe(standalone, person, said)):
+                standalone = None  # a model may carry a place or a number forward, never add one
+            if standalone:
+                # The first reading may have left ACE waiting for a place (What about Malaria? read as one): the
+                # clearer question is read afresh, and the wait comes back only if it finds nothing.
+                waiting = (profile.pending_service, profile.pending_text, profile.pending_asked,
+                           profile.pending_language)
+                profile.pending_service, profile.pending_text, profile.pending_asked = None, "", False
+                retry = (self._safety(standalone, lang, profile, message, country, said=original)
+                         or self._service(standalone, lang, profile, message, budget, country)
+                         or self._answer(standalone, lang, profile, message, budget, country,
+                                         compose_s=left()))
+                invented = next((a.get("data", {}).get("unknown_place") for a in retry.actions
+                                 if isinstance(a.get("data"), dict)), None)
+                if invented and not set(tokens(invented)) <= set(tokens(said)):
+                    retry = None  # the model named a place ACE does not know, which the person never named
+                if retry is not None and (retry.kind in (ReplyKind.ANSWER, ReplyKind.EMERGENCY) or (
+                        retry.kind is ReplyKind.CLARIFY and not self._generic_clarify(retry))):
+                    # the phone shows what ACE understood only where the model's words may reach a person
+                    shown = standalone if lang in conversation.GENERAL_LANGUAGES else None
+                    retry.actions = [*retry.actions, {"type": "followup", "understood": shown}]
+                    return retry
+                (profile.pending_service, profile.pending_text, profile.pending_asked,
+                 profile.pending_language) = waiting
+                if guessed and self._names_a_place(standalone, said, country):
+                    return None  # the model read a place too: ACE says it does not know it
+                text = standalone  # answer the clearer question from general knowledge
+            elif guessed:
+                return None
+        elif guessed:
+            return None
+        on_whatsapp = (message.raw or {}).get("via") == "whatsapp"
+        general = (self.config.general_answers and lang in conversation.GENERAL_LANGUAGES
+                   and not (on_whatsapp and not self.config.general_answers_whatsapp))
+        if left() < 1.0:
+            return None
+        if not general:
+            # No general answer here, but the model still checks for danger the rail missed (DANGER_SYSTEM), unless
+            # it already did before ACE looked in its packs
+            return self._danger_call(original, lang, profile, message, country, deadline)
+        try:
+            raw = provider.generate(conversation.KNOWLEDGE_SYSTEM,
+                                    conversation.knowledge_prompt(profile.context, text, lang, country,
+                                                                  budget.max_chars), left())
+        except Exception:  # noqa: BLE001
+            return None
+        message.raw = {**(message.raw or {}), "danger_checked": True}  # the knowledge prompt carries the danger rule
+        kind = conversation.emergency_kind(raw)
+        if kind:  # the model read danger the rail missed: ACE's own numbers, no model text
+            return self._danger(original, kind, lang, profile, message, country)
+        topics = ", ".join(self.topic_labels(lang, country)) or "help"
+        label = conversation.label_sentence(say("clarify", lang, topics=topics), topics)
+        answer = conversation.parse_knowledge(raw, budget.max_chars - len(label) - 1, lang)
+        if not answer or not self._written_in(answer, lang, country):
+            return None
+        model = getattr(provider, "model", "a model")
+        source = f"General knowledge from {model}, not checked by ACE"
+        profile.last_service, profile.last_fact_ids, profile.last_query = None, [], None
+        profile.last_sources, profile.last_topic = [source], None
+        return Reply(f"{label} {answer}", ReplyKind.ANSWER, lang,
+                     [Citation(fact_id="model", source=source, review_status="unreviewed")],
+                     actions=[{"type": "model_answer", "checked": False}])
+
+    def _names_a_place(self, standalone: str, said: str, country: str | None) -> bool:
+        """True when a rewritten question still asks about a place ACE does not know (What is the weather in Gotham?),
+        so the follow-up was a place after all. Is there malaria in Nakuru? names a known place and is a question."""
+        if self.services is None or not country:
+            return False
+        return unknown_place(standalone) is not None and self.services.places.find(standalone, country) is None
+
+    def _invents_place(self, standalone: str, said: str, country: str | None) -> bool:
+        """True when a rewritten question names a place that neither the message nor the kept conversation named,
+        whole or in part (the islands? is never Zanzibar or Pemba): a model may carry a place forward, never choose
+        one."""
+        if self.services is None or not country:
+            return False
+        places = self.services.places
+        heard = set(tokens(said))
+        place = places.find(standalone, country)
+        if place is not None:
+            # what was said, read the way find reads it too (Amharic and Shona prefixes: muHarare, በአዲስ አበባ)
+            known = places.named_in(said, country) | {p.code for p in (places.find(part, country)
+                                                                        for part in said.split("  ")) if p}
+            if place.code not in known:
+                return True
+        for word in re.findall(r"[^\W\d_][\w'’-]*", standalone):
+            folded = tokens(word)
+            if not folded or folded[0] in heard or len(word) < 4:
+                continue
+            if places.find(word, country) is not None or places.candidates(word, country):
+                return True
+        named = unknown_place(standalone)
+        return bool(named) and not set(tokens(named)) <= heard
+
+    def _written_in(self, answer: str, lang: str, country: str | None, short: bool = False) -> bool:
+        """A general answer must be in the language its label is in, read among every language a model writes:
+        a Portuguese or English answer under a Swahili label is dropped, not shown. A short suggestion with no sign
+        of a language reads as the reply's own."""
+        unknown = "zz"  # no sign of any language: decided below
+        everywhere = detect_language(answer, unknown, tuple(sorted(conversation.MODEL_LANGUAGES)))
+        if everywhere == lang:
+            return True
+        if everywhere in conversation.GENERAL_LANGUAGES:
+            return False  # an English answer under a Portuguese label
+        # a Portuguese answer read as Afrikaans is still Portuguese among the languages a model writes in
+        among = detect_language(answer, unknown, tuple(sorted(conversation.GENERAL_LANGUAGES)))
+        return among == lang or (short and among == unknown)
+
+    def _danger(self, text: str, kind: str, lang: str, profile: Profile, message: Message,
+                country: str | None) -> Reply:
+        """The country's checked numbers when the model, not the rail, saw danger: for the kind it named, or for
+        both an attack and a medical emergency when it named none ACE knows. The handoff carries the person's words,
+        and the conversation is cleared as for any emergency."""
+        facts = self._contact_facts(country)
+        queue = "health_urgent" if kind == "unknown" else kind
+        contacts = contacts_for(queue, facts, country)
+        if queue == "gbv":  # an attack or a break-in: the emergency and police lines, not the support helplines
+            contacts = [c for c in contacts if "emergency" in c.queues or "police" in c.label.casefold()] or contacts
+        if kind == "unknown":
+            police = [c for c in contacts_for("gbv", facts, country)
+                      if "emergency" in c.queues or "police" in c.label.casefold()]
+            if contacts:  # medical numbers and police lines, both
+                seen = {c.number for c in contacts}
+                contacts += [c for c in police if c.number not in seen]
+            elif police:
+                # no medical number in this country (Congo, Togo): the violence reply with its police and emergency
+                # lines, so a medical sentence never borrows a police number and the person still gets a number
+                queue, contacts = "gbv", police
+        # where a country publishes no number for a medical kind the model named, the reply says to call the local
+        # emergency number or go to a health facility, and never borrows the police line for a medical sentence
+        numbers = {c.number for c in contacts}
+        cited = [f for f in facts if f.topic == "emergency_contacts" and any(c.number in numbers for c in f.contacts)]
+        _raise(self.handoffs, queue, profile.key, text, message.channel.value, country)
+        return Reply(text=emergency_text(queue, contacts, lang), kind=ReplyKind.EMERGENCY, language=lang,
+                     escalated=True, escalation_queue=queue, citations=_cite(cited))
+
+    def _suggest(self, reply: Reply, text: str, profile: Profile, message: Message, country: str | None,
+                 deadline: float | None = None) -> None:
+        """Offer the next questions after an answer: read from the person's intent by a model where one can run,
+        otherwise two services for the same place."""
+        if message.channel in EXTRACTIVE_ONLY:
+            return
+        choices = next((a.get("data", {}).get("choices") for a in reply.actions
+                        if a.get("type") == "service" and isinstance(a.get("data"), dict)), None)
+        if reply.kind is ReplyKind.CLARIFY and choices:  # Zanzibar? each of its regions, one tap away
+            reply.actions = [*reply.actions, {"type": "suggestions",
+                                              "items": [{"label": c, "text": c, "choice": "1"} for c in choices]}]
+            return
+        if reply.kind is not ReplyKind.ANSWER:
+            return
+        items: list[dict[str, str]] = []
+        deferred = bool((message.raw or {}).get("defer_suggestions"))  # the web phone asks for them separately
+        timeout = getattr(self.composer, "talk_timeout_s", 6.0)
+        if deadline is not None:
+            timeout = min(timeout, deadline - time.monotonic())
+        if (message.channel in SUGGESTING and self._converses(message) and not deferred and timeout >= 1.0
+                and self._talks(message, reply.language) and reply.language in conversation.GENERAL_LANGUAGES):
+            try:
+                raw = self.composer.provider.generate(conversation.SUGGEST_SYSTEM,
+                                                      conversation.suggest_prompt(text, reply.text, reply.language),
+                                                      timeout)
+                items = [{"label": s, "text": s}
+                         for s in conversation.parse_suggestions(raw, text, reply.language)
+                         if self._written_in(s, reply.language, country, short=True)]
+            except Exception:  # noqa: BLE001  suggestions are never worth an error
+                items = []
+        if not items and self.services is not None:
+            service = next((a.get("service") for a in reply.actions if a.get("type") == "service"), None)
+            if service:
+                items = [{"label": n["label"], "service": n["service"]}
+                         for n in self.services.next_steps(service, country, reply.language)]
+        if items:
+            reply.actions = [*reply.actions, {"type": "suggestions", "items": items}]
 
     @staticmethod
     def _fit_alphabet(budget: Budget, channel: Channel, lang: str) -> Budget:
@@ -221,7 +657,9 @@ class Engine:
     # ------------------------------------------------------------------ stages
 
     def _safety(self, text: str, lang: str, profile: Profile, message: Message,
-                country: str | None) -> Reply | None:
+                country: str | None, said: str | None = None) -> Reply | None:
+        """The safety rail. said is what the person wrote, when text is wider than that (the conversation around a
+        follow-up, or a follow-up a model read into a full question): the handoff carries only the person's words."""
         decision = self.safety.check(text)
         if not decision.escalate or decision.queue is None:
             return None
@@ -232,7 +670,8 @@ class Engine:
         numbers = {c.number for c in contacts}
         cited = [f for f in facts if f.topic == "emergency_contacts"
                  and any(c.number in numbers for c in f.contacts)]
-        _raise(self.handoffs, decision.queue, profile.key, text, message.channel.value, country)
+        _raise(self.handoffs, decision.queue, profile.key, said if said is not None else text, message.channel.value,
+               country)
         return Reply(
             text=emergency_text(decision.queue, contacts, lang), kind=ReplyKind.EMERGENCY, language=lang,
             escalated=True, escalation_queue=decision.queue, citations=_cite(cited),
@@ -251,9 +690,15 @@ class Engine:
             # question goes on to that question, even when the name is also a common word.
             if not terms(text) and not (profile.pending_service and self.services is not None
                                         and self.services.resolve_place(text, country) is not None):
-                return self._help(lang, budget)
+                return self._marked(self._help(lang, budget))
             return None
-        return self.run_command(cmd, lang, profile, message, budget, country)
+        return self._marked(self.run_command(cmd, lang, profile, message, budget, country))
+
+    @staticmethod
+    def _marked(reply: Reply) -> Reply:
+        """A command's reply (MORE, SOURCES, HELP): never kept as an exchange or sent to a model later."""
+        reply.actions = [*reply.actions, {"type": "command"}]
+        return reply
 
     def _unread(self, text: str, lang: str, profile: Profile, message: Message, budget: Budget,
                 country: str | None) -> Reply | None:
@@ -372,26 +817,51 @@ class Engine:
         sid = detect(text)
         pending = profile.pending_service
         asked = text
-        if sid is None and pending:
-            sid, asked = pending, f"{profile.pending_text} {text}".strip()
-            if sid in PLACE_SERVICES and self.services.resolve_place(text, country, message.location) is None:
-                name = None if profile.pending_asked else bare_name(text)
-                if name:  # a short answer to ACE's own question that names no place ACE knows: say so, ask again once
-                    profile.pending_asked = True
-                    refusal = needs_named_place(sid, country, name)
+        place = None
+        if sid is None and pending and pending not in PLACE_SERVICES:
+            sid, asked = pending, f"{profile.pending_text} {text}".strip()  # weeks or a crop for the waiting service
+        elif sid is None and pending:
+            # ACE asked for a place. The answer alone decides it, never the question joined to it: North Pemba after
+            # What about Zanzibar? is North Pemba, though the joined text also holds Zanzibar North.
+            place = self.services.resolve_place(text, country, message.location)
+            if place is not None:
+                sid, asked = pending, f"{profile.pending_text} {text}".strip()
+            else:
+                options = self.services.places.candidates(text, country) if country else []
+                if len(options) >= 2:  # a part of several names: offer each, and keep waiting
+                    refusal = self.services.choice(pending, country, self.services.typed_name(text, options), options)
                     return Reply(truncate_words(refusal.text.get(lang) or refusal.text["en"], budget.max_chars),
-                                 ReplyKind.CLARIFY, lang, actions=[{"type": "service", "service": sid,
+                                 ReplyKind.CLARIFY, lang, actions=[{"type": "service", "service": pending,
+                                                                    "preview": True, "outcome": "needs_place",
+                                                                    "data": refusal.data}])
+                name = None if profile.pending_asked else (self.services.follow_up_unknown(text) or bare_name(text)
+                                                            or answered_name(text))
+                if name and not self.services.follow_up_detail(text, pending):
+                    profile.pending_asked = True  # a place ACE does not know: say so, ask again once
+                    refusal = needs_named_place(pending, country, name)
+                    return Reply(truncate_words(refusal.text.get(lang) or refusal.text["en"], budget.max_chars),
+                                 ReplyKind.CLARIFY, lang, actions=[{"type": "service", "service": pending,
                                                                     "preview": True, "outcome": "needs_place",
                                                                     "data": refusal.data}])
                 profile.pending_service, profile.pending_text, profile.pending_asked = None, "", False
-                return None  # not a place: treat it as a new question
-        if (sid is None and profile.last_service in PLACE_SERVICES
+                pending = None  # not a place: read it as a follow-up or a new question below
+        guessed = False
+        if sid is None and self.services.follow_up_detail(text, profile.last_service):
+            sid = profile.last_service  # and tomorrow? and beans? The same service and place, one detail changed
+        elif (sid is None and profile.last_service in PLACE_SERVICES
                 and (self.services.follow_up_place(text, country) is not None
-                     or self.services.follow_up_unknown(text))):
+                     or self.services.follow_up_choice(text, country))):
             sid = profile.last_service  # What about Nakuru? Et à Kolda ? A follow-up that names another place
+        elif sid is None and profile.last_service in PLACE_SERVICES and self.services.follow_up_unknown(text):
+            # What about Gotham? reads as a place ACE does not know, but What about Malaria? reads the same way: a
+            # model, where one runs, reads it with the conversation before ACE says it does not know the place
+            sid, guessed = profile.last_service, unknown_place(text) is None
         if sid is None:
             return None
-        return self._service_reply(sid, asked, lang, profile, message, budget, country, pending=pending)
+        reply = self._service_reply(sid, asked, lang, profile, message, budget, country, pending=pending, place=place)
+        if guessed and reply.kind is ReplyKind.CLARIFY:
+            reply.actions = [*reply.actions, {"type": "guessed_place"}]
+        return reply
 
     def run_service(self, service_id: str, message: Message, budget: Budget | None = None,
                     params: dict | None = None) -> Reply:
@@ -410,17 +880,17 @@ class Engine:
         reply = (self._safety(f"{context} {text}".strip(), lang, profile, message, country)
                  or self._service_reply(service_id, text, lang, profile, message, budget, country,
                                         pending=service_id, params=params))
-        reply.text = self._for_network(reply.text, message.channel, lang)
-        if reply.kind is not ReplyKind.EMERGENCY and len(reply.text) > budget.max_chars:
-            reply.text = truncate_words(reply.text, budget.max_chars)  # folding can lengthen a reply
-        self.profiles.record_reply(profile, message.channel, reply.text)
-        self.profiles.save(profile)
-        return reply
+        # A tapped service is remembered under its title, so the next suggestions follow from it too
+        titles = SERVICE_TITLES.get(service_id, {})
+        asked = text or titles.get(lang) or titles.get("en") or service_id
+        self._suggest(reply, asked, profile, message, country)
+        return self._finish(reply, asked, lang, profile, message, budget)
 
     def _service_reply(self, sid: str, asked: str, lang: str, profile: Profile, message: Message, budget: Budget,
-                       country: str | None, pending: str | None = None, params: dict | None = None) -> Reply:
+                       country: str | None, pending: str | None = None, params: dict | None = None,
+                       place=None) -> Reply:
         run = self.services.run(sid, asked, country, lang, budget.max_chars, location=message.location,
-                                remembered=profile.last_place, params=params)
+                                remembered=profile.last_place, params=params, place=place)
         result = run.result
         if run.place is not None:
             profile.last_place = (run.place.country, run.place.code)
@@ -442,7 +912,9 @@ class Engine:
         return Reply(run.text(lang), kind, lang, list(result.citations), actions=[action])
 
     def _answer(self, text: str, lang: str, profile: Profile, message: Message, budget: Budget,
-                country: str | None, exclude: set[str] | None = None) -> Reply:
+                country: str | None, exclude: set[str] | None = None, compose_s: float | None = None) -> Reply:
+        """Answer from the packs. compose_s is the time left for a model to phrase the answer when a follow-up has
+        already spent part of the message's budget: under two seconds, ACE's own extractive answer is sent."""
         exclude = exclude or set()
         topic = profile.last_topic if exclude else None
         query = ContextQuery(
@@ -456,11 +928,24 @@ class Engine:
         scored = [s for s in self.store.query(query) if s.fact.id not in exclude
                   # with no known country, a fact for one country, and its numbers, is for someone else
                   and (country is not None or not s.fact.scope.countries)]
+        dropped_critical = False
+        if not exclude and _about_a_child(text):
+            # my child has fever, mtoto ana homa: the danger signs of pregnancy are not about a child
+            kept = [s for s in scored if not {"pregnancy", "postpartum"} & set(s.fact.subjects)]
+            if not _asks_for_help(text):  # nor is a child helpline the answer to a child's fever
+                kept = [s for s in kept if s.fact.topic != "emergency_contacts"]
+            # the answer 2.4.2 gave was a safety fact with its numbers: they stay, without the pregnancy's words
+            dropped_critical = bool(scored) and scored[0] not in kept and (
+                scored[0].fact.safety_critical or scored[0].fact.topic == "emergency_contacts") \
+                and self.store.on_topic(scored[0].fact.id, text)
+            scored = kept
         if scored and not exclude and not self.store.on_topic(scored[0].fact.id, text):
             scored = []  # the best fact shares only a word with the question: say so rather than answer off topic
         if not scored:
             if exclude:
                 return self._system(say("no_more", lang), lang)
+            if dropped_critical:
+                return self._clarify_with_urgent(lang, country, budget)
             return self._clarify(lang, country)
         results = coherent(scored)
 
@@ -473,9 +958,13 @@ class Engine:
                 human_line = format_numbers(contacts, lang)
         room = Budget(budget.max_chars - (len(human_line) + 1 if human_line else 0), budget.short,
                       budget.max_facts)
-        if isinstance(self.composer, GroundedGenerator) and message.channel not in EXTRACTIVE_ONLY:
-            composed = self.composer.compose(results, lang, room, question=text)
-        elif isinstance(self.composer, GroundedGenerator):  # USSD and voice cannot wait on a model
+        if self._talks(message, lang) and (compose_s is None or compose_s >= 2.0):
+            # a model phrases cited facts only in a language Gemini is documented to read, and within the budget
+            if compose_s is None:
+                composed = self.composer.compose(results, lang, room, question=text)
+            else:
+                composed = self.composer.compose(results, lang, room, question=text, timeout_s=compose_s)
+        elif isinstance(self.composer, GroundedGenerator):  # USSD, voice and other languages: no model
             composed = self.composer.fallback.compose(results, lang, room)
         else:
             composed = self.composer.compose(results, lang, room)
@@ -579,6 +1068,23 @@ class Engine:
 
     def topic_labels(self, lang: str, country: str | None = None, limit: int = 5) -> list[str]:
         return [p.label(lang) for p in self.packs_for(country)[:limit]]
+
+    def _clarify_with_urgent(self, lang: str, country: str | None, budget: Budget) -> Reply:
+        """ACE's no checked guidance reply with the country's urgent health lines, for a message about a child whose
+        only matching facts were a pregnancy's danger signs or a helpline: my son hanged himself and is still
+        breathing still reaches a number on USSD and voice, where no model reads it."""
+        reply = self._clarify(lang, country)
+        urgent = contacts_for("health_urgent", self._contact_facts(country), country)[:3]
+        if not urgent:
+            return reply
+        numbers = format_numbers(urgent, lang)
+        room = max(0, budget.max_chars - len(numbers) - 1)
+        reply.text = f"{truncate_words(reply.text, room)} {numbers}".strip() if room else numbers
+        reply.actions = [*reply.actions, {"type": "urgent_numbers", "line": numbers}]
+        numbered = {c.number for c in urgent}
+        reply.citations = _cite([f for f in self._contact_facts(country) if f.topic == "emergency_contacts"
+                                 and any(c.number in numbered for c in f.contacts)])
+        return reply
 
     def _clarify(self, lang: str, country: str | None = None) -> Reply:
         topics = ", ".join(self.topic_labels(lang, country)) or "help"

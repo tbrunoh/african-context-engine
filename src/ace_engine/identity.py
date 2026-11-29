@@ -106,6 +106,10 @@ class Profile:
     pending_asked: bool = False                   # ACE already asked once about a place it could not find
     last_service: str | None = None               # the V2 service that gave the last answer, for a follow-up
     last_sources: list[str] = field(default_factory=list)  # that answer's sources, for SOURCES
+    last_language: str | None = None              # the language ACE last answered in, kept until the person switches
+    last_kind: str | None = None                  # the kind of ACE's last reply: suggestions follow only an answer
+    suggested: list[dict[str, str]] | None = None  # suggestions read for the last exchange, so they are read once
+    context: list[list[str]] = field(default_factory=list)  # the last turns, cut short, for a follow-up; no emergencies
     channels: list[Channel] = field(default_factory=list)
     history: list[Turn] = field(default_factory=list)
     opted_out: bool = False

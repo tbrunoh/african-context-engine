@@ -21,6 +21,10 @@ from .identity import web_sender
 from .models import Channel, Message, ReplyKind
 from .text import SUPPORTED_LANGUAGES
 
+# The services a tapped suggestion may run on the phone.
+SERVICE_IDS = frozenset({"rain_this_week", "official_warnings", "nearest_facility", "market_prices",
+                         "pregnancy_companion", "pest_check"})
+
 SESSION_COOKIE = "ace_try"
 SESSION_AGE = 24 * 3600
 PAGES = {
@@ -100,7 +104,17 @@ def language_info(code: str) -> dict[str, Any]:
     loc = i18n.locales().get(code)
     return {"code": code, "name": i18n.english_name(code), "native": i18n.native_name(code),
             "preview": code != "en", "reviewed": bool(loc and loc.reviewed),
-            "ucs2": i18n.is_ucs2(code), "rtl": bool(loc and loc.direction == "rtl"), "voice": voice_line(code)}
+            "ucs2": i18n.is_ucs2(code), "rtl": bool(loc and loc.direction == "rtl"), "voice": voice_line(code),
+            # The locale the phone's own speech recognition and read aloud try first for this language
+            "speech": speech_locale(code)}
+
+
+def speech_locale(code: str) -> str:
+    """The BCP-47 locale for the phone's speech input and read aloud: the one recorded for Google speech
+    recognition, else the voice's, else the bare language code, which a browser may still know."""
+    hear = speech.capability(code, "hear") or {}
+    say = speech.say_voice(code) or {}
+    return str(hear.get("locale") or say.get("locale") or code)
 
 
 def countries_data(engine: Any) -> dict[str, Any]:
@@ -139,7 +153,7 @@ def status_data(engine: Any, watcher: Any = None, model: str | None = None) -> d
             "packs": len(engine.packs), "facts": len(engine.store),
             "snapshot_set": watcher.status() if watcher is not None else {"set": "bundled", "checked_at": None,
                                                                             "error": None},
-            "model": model, "datasets": rows}
+            "model": model, "general_answers": bool(model) and engine.config.general_answers, "datasets": rows}
 
 
 # ---------------------------------------------------------------- the /try phone
@@ -186,11 +200,14 @@ def _choose_language(engine: Any, sender: str, language: str | None, picked: Any
         engine.profiles.save(profile)
 
 
-def log_answer(route: str, channel: str, country: str | None, kind: str, language: str) -> None:
-    """One structured log line per answer: what was asked of ACE, never what was said or by whom."""
+def log_answer(route: str, channel: str, country: str | None, kind: str, language: str,
+               **flags: bool) -> None:
+    """One structured log line per answer: what was asked of ACE, never what was said or by whom. Flags say whether
+    the answer was checked, read as a follow-up, or asked by tapping a suggestion, so the share of each is measurable."""
     if os.environ.get("ACE_ENV") == "production":
         print(json.dumps({"severity": "INFO", "message": "answer", "route": route, "channel": channel,
-                          "country": country or "none", "kind": kind, "language": language}), flush=True)
+                          "country": country or "none", "kind": kind, "language": language,
+                          **{k: bool(v) for k, v in flags.items()}}), flush=True)
 
 
 def citations(reply: Any) -> list[dict[str, Any]]:
@@ -220,16 +237,30 @@ def try_message(app: Any, data: dict[str, Any], token: str) -> dict[str, Any]:
     if channel is None:
         raise ValueError("channel must be sms, whatsapp, rcs or voice")
     text = " ".join(str(data.get("text") or "").split())
-    if not text:
+    service = str(data.get("service") or "")
+    if service and (app.engine.services is None or service not in SERVICE_IDS):
+        raise ValueError("unknown service")
+    if not text and not service:
         raise ValueError("text is required")
     if len(text) > 1000:
         raise ValueError("text is too long")
     _choose_language(app.engine, sender, language, data.get("language"))
-    reply = app.engine.handle(Message(channel=channel, sender=sender, text=text, language=language))
-    log_answer("/try/message", channel.value, country, reply.kind.value, reply.language)
+    # The phone shows the answer first and asks /try/suggest for the model's suggestions after, so it never waits.
+    message = Message(channel=channel, sender=sender, text=text, language=language,
+                      raw={"defer_suggestions": True})
+    # A tapped suggestion that names a service runs it for the place already named, as a menu choice would.
+    reply = app.engine.run_service(service, Message(channel=channel, sender=sender, text="", language=language,
+                                                    raw={"defer_suggestions": True})) \
+        if service else app.engine.handle(message)
     out = reply.to_dict()
     out["citations"] = citations(reply)
     out["preview"] = reply.language != "en"
+    out["suggestions"] = next((a["items"] for a in reply.actions if a.get("type") == "suggestions"), [])
+    out["understood"] = next((a["understood"] for a in reply.actions if a.get("type") == "followup"), None)
+    out["checked"] = not any(a.get("type") == "model_answer" for a in reply.actions)
+    log_answer("/try/message", channel.value, country, reply.kind.value, reply.language, checked=out["checked"],
+               followup=any(a.get("type") == "followup" for a in reply.actions), tapped=bool(service or data.get("tapped")),
+               spoken=bool(data.get("spoken")))
     if channel is Channel.SMS:
         segments = app.sms.render(reply)
         out["segments"] = segments
@@ -244,6 +275,15 @@ def try_message(app: Any, data: dict[str, Any], token: str) -> dict[str, Any]:
         out["voice"] = voice_line(reply.language)
     out["emergency"] = reply.kind is ReplyKind.EMERGENCY
     return out
+
+
+def try_suggest(app: Any, data: dict[str, Any], token: str) -> dict[str, Any]:
+    """The next questions a person is likely to ask, read by the model from the last exchange in this session."""
+    country = _country(data)
+    channel = {"whatsapp": Channel.WHATSAPP, "rcs": Channel.RCS}.get(str(data.get("channel") or "").lower())
+    if channel is None:
+        return {"suggestions": []}
+    return {"suggestions": app.engine.suggest_next(web_sender(country, token), channel)}
 
 
 def try_forget(app: Any, data: dict[str, Any], token: str) -> dict[str, Any]:

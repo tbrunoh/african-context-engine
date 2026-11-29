@@ -115,12 +115,14 @@ class GroundedGenerator:
         self.name = f"grounded:{provider.name}"
 
     def compose(self, facts: list[ContextFact], language: str, budget: Budget,
-                question: str = "") -> Composed:
+                question: str = "", timeout_s: float | None = None) -> Composed:
         chosen = facts[: budget.max_facts]
         try:
             raw = self.provider.generate(SYSTEM_PROMPT, build_prompt(question, chosen, language, budget.max_chars),
-                                         self.timeout_s)
+                                         self.timeout_s if timeout_s is None else min(self.timeout_s, timeout_s))
         except Exception:  # noqa: BLE001  any provider failure means fall back
+            return self.fallback.compose(facts, language, budget)
+        if not isinstance(raw, str):  # a provider that returns bytes or a list gives ACE's own answer
             return self.fallback.compose(facts, language, budget)
         ok, text, cited = check_grounded(raw, chosen, language)
         if not ok or len(text) > budget.max_chars * 1.1:

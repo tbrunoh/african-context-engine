@@ -37,6 +37,20 @@ class Place:
         return self.lat, self.lon
 
 
+# Words that are part of many area names and never name one on their own: North alone is not North Pemba.
+_PART_WORDS = frozenset(fold(w) for w in (
+    "north northern south southern east eastern west western central upper lower greater middle urban rural "
+    "nord sud est ouest centre haut bas norte sul leste oeste centro alto baixo kaskazini kusini mashariki "
+    "magharibi kati city town island islands coast coastal lake river highlands region province state".split()))
+
+
+def _country_words() -> frozenset[str]:
+    """Words of country names: Ethiopia names a country, not Central, South and South West Ethiopia."""
+    from .countries import COUNTRIES
+
+    return frozenset(t for c in COUNTRIES.values() for t in tokens(c.name) if len(t) >= 4)
+
+
 def _key(name: str) -> str:
     return " ".join(t for t in tokens(name) if t not in GENERIC_WORDS)
 
@@ -87,6 +101,27 @@ class Gazetteer:
                 if key and any(f" {key} " in hay for hay in hays) and (best is None or len(key) > best[0]):
                     best = (len(key), rec)
         return self._place(country, best[1]) if best else None
+
+    def candidates(self, text: str, country: str | None) -> list[Place]:
+        """The areas a name could mean when it is only part of their names: Zanzibar is Zanzibar North, Zanzibar
+        South & Central and Zanzibar Urban/West; Pemba is North Pemba and South Pemba.
+
+        Asked only after find() matched no whole name. A word counts when it is capitalised as typed, or when the
+        message is that word alone, so ordinary words are never taken for part of an area's name."""
+        if not country or not text:
+            return []
+        raw = re.findall(r"[^\W\d_][\w'’-]*", text)
+        alone = len(raw) == 1
+        words = {fold(w) for w in raw if len(w) >= 4 and (w[:1].isupper() or alone)}
+        words -= _PART_WORDS | _country_words()
+        if not words:
+            return []
+        found: list[Place] = []
+        for rec in self.areas(country):
+            parts = set(_key(rec["name"]).split())
+            if len(parts) > 1 and parts & words:
+                found.append(self._place(country, rec))
+        return sorted(found, key=lambda p: p.name)
 
     def by_code(self, country: str, code: str) -> Place | None:
         for rec in self.areas(country):

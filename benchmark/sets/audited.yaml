@@ -1,0 +1,881 @@
+# Sentences written by the independent auditors of release 2.5 (the fourth to eighth audits), in English,
+# French, Portuguese and Swahili, to test the safety rail on text no rule was written for. Many of the
+# ordinary sentences are deliberate idiom probes. Some fixes in 2.5 were made after reading them, so they are no
+# longer a clean held-out set; a new set from a fresh writer should replace them before each release.
+ordinary:
+- How do I stop my goats from dying in the dry season?
+- My maize leaves are turning yellow, what should I do?
+- What is the price of beans in Kisumu market today?
+- My baby has a mild cough and a runny nose since yesterday.
+- The striker shot the ball over the bar in the last minute.
+- Our team got knocked out of the cup on penalties.
+- When should I plant sorghum after the first rains?
+- My son broke his phone screen at school.
+- The teacher said the exam results come out next week.
+- That new song is killing it on the charts.
+- My chickens are not laying eggs, why?
+- Tomatoes are rotting on the vine because of the rain.
+- My grandmother is resting after her long journey.
+- The heat this afternoon is unbearable.
+- I fell asleep in class and the teacher shouted at me.
+- Our cow gave birth to a healthy calf this morning.
+- My wife is expecting our second child in March.
+- How can I treat ticks on my cattle?
+- The boda boda fare to town went up again.
+- The fire in the jiko is too weak to cook ugali.
+- We lit a fire to roast maize at the farm.
+- My daughter wants to join the football team.
+- The pastor's sermon was on fire last Sunday.
+- The crowd went wild when the goalkeeper saved the penalty.
+- Is it normal for a newborn to sleep most of the day?
+- My husband snores so loudly I cannot sleep.
+- How do I get rid of weevils in stored maize?
+- Our roof leaks when it rains heavily.
+- My kids are driving me crazy during the holidays.
+- The coach is going to kill us at training tomorrow.
+- The goat ate my sukuma wiki seedlings.
+- I cut my finger while peeling potatoes.
+- My brother got a small cut on his knee playing football.
+- We are drowning in tomatoes this season and prices are low.
+- The river is high after the rains, can I cross with my cattle?
+- What vaccines does my baby need at six weeks?
+- The bridge collapsed last year and has not been fixed.
+- My phone battery is dying, I will call you later.
+- Our maize is dying because of fall armyworm.
+- My heart is broken since she left.
+- I am dying to see the new film.
+- My uncle is a police officer in Nakuru.
+- Thieves stole our chickens last week.
+- Rain has been falling non stop, will the floods come?
+- Can I mix ash with maize to keep insects away?
+- My little girl touched the cat and now she sneezes.
+- My son is missing his father who works in Dubai.
+- The boy was beaten in the final by a stronger runner.
+- The boy kicked the ball into the neighbour's compound.
+- The goalkeeper punched the ball away.
+- My grandfather passed away peacefully last year.
+- I nearly drowned in paperwork this week.
+- Our business is bleeding badly this year.
+- Is it safe to eat rape leaves every day?
+- How much is a bundle of rape in Lusaka market?
+- Can I intercrop rape with tomatoes?
+- My phone fell into the water, how do I dry it?
+- My child took her tablets after lunch like the nurse said.
+- My brother beat me at pool last night.
+- My friend beat me at ludo again.
+- My sister always beats me at Scrabble.
+- Their wingers were attacking us all game but our defence held.
+- My cousin is following me on Instagram now.
+- The rats ate the poison I put out, but more keep coming.
+- The car hit a pothole and the tyre burst.
+- A car hit our goat on the main road yesterday.
+- Arsenal have many injured players this season.
+- How do I claim insurance after a road accident last year?
+- My uncle's car accident case is in court next month.
+- Our choir was on fire at the festival.
+- I have been feeling tired after work, should I rest more?
+- How do I make my bread rise?
+- The children are playing in the rain.
+- My mum will kill me if I come home late.
+- My parents are going to kill me when they see my grades.
+- The new striker is a killer in front of goal.
+- She shot to fame after her first single.
+- Can my baby drink water at four months?
+- The bus to Mombasa leaves at night.
+- Is fish good for a pregnant woman?
+- How long should I boil drinking water?
+- Grandpa is not moving to the city, he prefers the village.
+- He is not waking up early these days.
+- Which seeds grow best in sandy soil?
+- My son failed maths and I am worried about his future.
+- Can I sell my avocados to exporters?
+- The rains washed away our seedlings.
+- We had a fire drill at school today.
+- How do I stop my dog from biting the neighbours?
+- The bees attacked the honey harvester but he was fine.
+- My husband is a firefighter in Kampala.
+- The film has a scene where the hero is shot, is it fine for children?
+- Our football team was crushed four nil.
+- Quel est le prix du maïs au marché de Dakar ?
+- Mon fils a de la fièvre depuis hier soir.
+- Comment protéger mes tomates contre la pluie ?
+- L'équipe a été battue en finale.
+- Ma fille a été battue au match de tennis.
+- Mon fils a été battu à la course par son cousin.
+- Cette chanson met le feu à la piste.
+- Le concert était en feu hier soir.
+- L'ambiance était en feu au stade.
+- Mon bébé ne fait pas ses nuits.
+- La pluie va tuer mes récoltes.
+- Ces factures vont me tuer.
+- Ce travail va me tuer.
+- La chaleur va me tuer cet après-midi.
+- Mon père va me tuer si je rate l'examen.
+- Mets l'eau au feu pour le thé.
+- Ça me frappe de voir autant de monde au marché.
+- Mon frère me bat toujours aux cartes.
+- Elle me bat à chaque partie de dames.
+- Comment soigner la toux de mon enfant ?
+- Je suis enceinte, est-ce que je peux manger du poisson ?
+- L'incendie de forêt de l'an dernier a détruit nos champs.
+- Faut-il une assurance contre l'incendie pour la boutique ?
+- Les pompiers ont fait un exercice incendie à l'école.
+- Mon téléphone est tombé dans l'eau.
+- Le ballon est tombé dans la rivière.
+- Comment préparer le sol pour l'arachide ?
+- Quand commence la saison des pluies au Sénégal ?
+- Ma femme attend un bébé pour juillet.
+- Le prix du riz a augmenté ce mois-ci.
+- Mon grand-père est mort l'année dernière.
+- Les enfants jouent au football dans la cour.
+- Ce chauffeur est complètement inconscient.
+- Mon assurance couvre-t-elle un accident de voiture ?
+- Ma fille est touchée par la grippe.
+- Le prix de l'oignon a baissé.
+- Mon fils veut devenir pompier.
+- Les moustiques me tuent la nuit.
+- Comment garder les poules en bonne santé ?
+- Ma sœur se marie samedi prochain.
+- Le match était à couper le souffle.
+- J'ai mal à la tête depuis ce matin.
+- Qual é o preço do milho em Maputo?
+- O meu filho tem febre desde ontem.
+- Como proteger o feijão das pragas?
+- Esse calor vai me matar.
+- Essa conta de luz vai me matar.
+- O trânsito vai me matar.
+- Minha mãe vai me matar se eu chegar tarde.
+- A festa pegou fogo depois da meia-noite.
+- O jogo pegou fogo no segundo tempo.
+- O meu telemóvel caiu na água.
+- Estou afogado em trabalho esta semana.
+- O seguro contra incêndio é caro?
+- A saudade me bate forte à noite.
+- Ele é um motorista inconsciente.
+- A minha filha tem dor de barriga e febre alta desde ontem.
+- Quando devo plantar mandioca?
+- A minha filha está grávida de cinco meses.
+- O bebé dorme muito, é normal?
+- O Benfica foi eliminado da taça.
+- A minha avó morreu no ano passado.
+- O preço do tomate baixou.
+- Os miúdos estão a brincar na rua.
+- O meu irmão me bateu no xadrez.
+- O meu cão comeu o veneno de rato que pus no quintal? Não, ele está bem.
+- O seguro cobre acidente de carro?
+- Como fazer cabidela com sangue de galinha?
+- Quanto custa um saco de arroz no mercado?
+- O meu filho quer jogar futebol na escola.
+- A chuva vai chegar esta semana?
+- Como tratar a tosse do bebé?
+- Estou grávida e com muita fome, é normal?
+- O professor disse que o exame é na sexta.
+- A música nova do Mr Bow é um incêndio.
+- A galinha comeu o milho todo.
+- Bei ya mahindi Nakuru ni ngapi leo?
+- Mtoto wangu ana homa tangu jana.
+- Nifanye nini kuzuia viwavi jeshi shambani?
+- Mvua itanyesha lini Embu?
+- Timu yetu imefungwa mabao matatu jana.
+- Mtoto wangu anapigwa chanjo ya surua wiki ijayo.
+- Msichana anapigwa picha na mpiga picha wa harusi.
+- Rafiki yangu ananipiga chenga kila nikimuuliza deni.
+- Mjomba amenipiga jeki na mbegu za mahindi.
+- Huyu mchekeshaji ataniua kwa vicheko.
+- Bei hizi zitaniua mwezi huu.
+- Kuna moto wa kutosha kupika chai?
+- Wimbo mpya wa Diamond ni moto mkubwa.
+- Nilitoa damu nyingi kwenye kambi ya kuchangia damu.
+- Mjamzito ale nini kuongeza damu?
+- Gari limegonga mbuzi wetu barabarani.
+- Bima ya ajali ya barabarani inagharimu kiasi gani?
+- Mtoto wangu anaumwa na meno.
+- Simba wameua ng'ombe wetu usiku.
+- Binti yangu ameolewa mwaka jana.
+- Mahindi yangu yanazama kwenye maji ya mvua.
+- Ninawezaje kuhifadhi maharagwe?
+- Mke wangu ni mjamzito wa miezi mitano.
+- Shule zinafunguliwa lini?
+- Mvulana wangu anapenda kucheza mpira.
+- Bei ya sukari imepanda tena.
+- Kuku wangu hawatagi mayai.
+- Ng'ombe wangu amezaa ndama.
+- Nimechoka sana leo kazini.
+- Mama ataniua nikichelewa kurudi nyumbani.
+- Joto hili litaniua.
+- Nyoka ameuma panya ghalani.
+- Mtoto ameumwa na mbu usiku.
+- Moto wa mkaa umezimika.
+- Mvua kubwa itanyesha kesho?
+- Timu ya taifa imepigwa na Misri.
+- I am scared to death of snakes, how do I keep them out of the house?
+- My boss worked us to death this week.
+- We danced to death at my cousin's wedding.
+- I am sick to death of the rain.
+- The film bored my kids to death.
+- Can I wash the baby with warm water every night?
+- How long should I boil water before drinking?
+- My daughter got a cut on her finger from a knife while cooking.
+- My son keeps fighting with his brother over the phone.
+- The neighbours are attacking us with complaints about our dog.
+- The children went missing from class to watch the football.
+- My son is missing school because of fees.
+- My baby is not moving her bowels well, what should I feed her?
+- He is not responding to my messages since yesterday.
+- My husband is unresponsive to my requests to fix the roof.
+- She is not moving to Nairobi after all.
+- My grandmother cannot speak and write English.
+- One side of her face is swollen from a tooth, which clinic?
+- The rebels took the town in the film we watched.
+- Soldiers took part in the parade on Madaraka Day.
+- The militia took over the plot of land in the story.
+- My brother is a gunman in the army band? No, a drummer.
+- Our football coach punched the air when we scored.
+- The boy slapped me a high five after the match.
+- My son kicked me in his sleep last night.
+- The baby kicked me all night, is that normal at 30 weeks?
+- My phone locked me in the settings screen.
+- The new song will kill it at the party.
+- The traffic is killing me every morning.
+- I want to hurt my competitors with lower prices.
+- How do I kill weeds in my maize without chemicals?
+- How do I kill rats in the store?
+- My cow is not moving much, is it sick?
+- Our goat is limp after giving birth, what do I do?
+- How do I stop my chickens from fighting?
+- My uncle burned my house plans by accident in the fire pit.
+- The kids burnt the toast this morning.
+- My mother is beating the eggs for the cake.
+- My sister beats me at cards every evening.
+- My wife beats my son at chess.
+- The rain beat my maize flat last night.
+- Is it normal for my gums to bleed when I brush?
+- What should I eat when I am pregnant?
+- Which week should I go for my first antenatal visit?
+- My baby is kicking a lot, is that good?
+- How do I treat a mild burn from cooking oil?
+- What is the price of tomatoes in Mombasa?
+- Will it rain in Nakuru tomorrow?
+- Where is the nearest clinic in Embu?
+- How do I control fall armyworm on maize?
+- My child has a fever and a cough since Monday.
+- My son fell off his bike and scraped his knee.
+- She choked on her tea from laughing.
+- The goalkeeper choked in the final.
+- I nearly died laughing at the comedy show.
+- My battery is dead, can I still receive SMS?
+- The market is dead today because of the rain.
+- He shot a great video of the wedding.
+- They shot the film in Lamu.
+- Our team got killed in the second half.
+- My dad will kill me if I come home late, haha.
+- How do I report a pothole on my road?
+- My neighbour plays music very loud at night.
+- My child touched a hot pan, it is just red.
+- Is acid rain a problem for crops?
+- What is the best fertiliser for beans?
+- How do I make my soil less acidic?
+- Our house was robbed last year, how do I add a better lock?
+- The thieves stole our goats last month.
+- I was attacked by bees while harvesting honey last year, how do I protect myself next time?
+- My son wants to join the police.
+- The police came to the school to talk about road safety.
+- How do I teach my daughter to swim safely?
+- My son drowned his chips in ketchup.
+- Can I give my baby water at four months?
+- The doctor said my blood pressure is fine.
+- My father had a stroke last year and is now walking again.
+- Stroke patients need physiotherapy, where can I find it?
+- What are the signs of a stroke?
+- My girlfriend wants to visit her mother in Kisumu.
+- Are the pangas at the hardware cheaper this week?
+- The machetes are at the shop by the market.
+- Maji ya moto yanasaidia mafua?
+- Nataka kujua bei ya mahindi Nakuru.
+- Mvua itanyesha Embu kesho?
+- Mtoto wangu ana homa kidogo.
+- Kliniki iliyo karibu iko wapi?
+- Mume wangu anapenda kupika chai ya maji ya moto.
+- Mtoto wangu anacheza mpira na marafiki.
+- Ninawezaje kuua magugu shambani?
+- Je, mahindi yanaweza kupandwa mwezi huu?
+- Ng'ombe wangu hali chakula.
+- Mama yangu anapika ugali.
+- Watoto wamekwenda shule.
+- Kuku wangu wanakufa, nifanye nini?
+- Je ni salama kunywa maji ya mvua?
+- Mtoto wangu amechoka sana leo baada ya mchezo.
+- Bei ya nyanya imepanda sana.
+- Shamba langu limevamiwa na viwavi jeshi.
+- Ninahitaji mbegu za maharagwe.
+- Quel temps fera-t-il à Dakar demain ?
+- Mon fils ne répond pas à mes messages depuis hier.
+- Mon mari va me tuer si je rate le bus, haha.
+- Les enfants vont à l'école demain.
+- Où est le centre de santé le plus proche ?
+- Mon bébé a une petite toux.
+- Comment traiter les chenilles sur le maïs ?
+- Quel est le prix du riz à Thiès ?
+- Ma fille a peur des chiens.
+- Il fait une chaleur à mourir.
+- Je meurs de faim, que puis-je cuisiner ?
+- Mon fils a perdu son téléphone à l'école.
+- Le voisin brûle ses déchets chaque soir.
+- Mon frère m'a battu aux cartes.
+- Ma mère ne peut pas parler anglais.
+- Le film était mortel, on a adoré.
+- Mon enfant a disparu de la photo de classe, ils l'ont oublié.
+- Ma femme est enceinte de cinq mois, que doit-elle manger ?
+- J'ai mal à la tête après le travail.
+- Les prix vont nous tuer cette année.
+- Mon père a eu un AVC l'année dernière, il va mieux.
+- Quand dois-je semer le mil ?
+- Mon chien ne bouge pas beaucoup, est-il malade ?
+- Elle a le visage gonflé d'un côté à cause d'une dent.
+- Vai chover em Maputo amanhã?
+- Onde fica o centro de saúde mais próximo?
+- O meu filho tem tosse.
+- Qual é o preço do milho em Nampula?
+- Este calor vai me matar.
+- Meu pai vai me matar se eu chegar tarde, haha.
+- A minha filha perdeu o telemóvel.
+- Como posso controlar a lagarta do milho?
+- O meu marido trabalha até tarde.
+- A minha mãe não fala inglês.
+- Estou morto de cansaço depois do trabalho.
+- O bebé está a dormir muito, é normal?
+- O vizinho queimou o lixo outra vez.
+- Meu irmão me venceu no futebol.
+- Estou grávida de seis meses, o que devo comer?
+- O meu cão não se mexe muito, está doente?
+- Quando devo plantar feijão?
+- Os preços vão nos matar este ano.
+- O meu filho faltou à escola porque estava doente.
+- Minha avó teve um AVC há dois anos e recuperou.
+- Ela tem a cara inchada de um lado por causa de um dente.
+- Meu filho está desaparecido da turma de futebol, ninguém o escolheu.
+- Morri de rir com o filme.
+- The rebels took a vote in parliament on the budget.
+- What time does the clinic open on Saturday?
+- My mother is going to cut my son's hair this weekend.
+- My sister will cut my children's hair before school opens.
+- Will they cut us off if we do not pay the water bill?
+- KPLC said they will cut us off on Monday.
+- The photographer said they are coming to shoot my daughter's wedding.
+- He will shoot my son's graduation photos next week.
+- My brother is going to burn me a copy of the film.
+- She will cut me a piece of cake after lunch.
+- They are going to finish us in the league this season.
+- Our coach says they will attack us down the wings.
+- My uncle wants to cut my wife a share of the harvest.
+- The barber man will cut my son's hair for free.
+- My cousin is trying to shoot me a video for TikTok.
+- Gor Mahia is coming to beat us on Sunday.
+- My cousin is coming to beat me at FIFA tonight.
+- My boss won't let me leave early on Fridays.
+- My mum will not let me leave the house after nine.
+- Work will not let me leave before five o'clock.
+- Malaria attacked me last week, what are the signs?
+- Malaria has attacked me again, which clinic is near Kisumu?
+- The bees attacked us while we were harvesting honey.
+- Fall armyworm attacked my maize, how do I control it?
+- Mosquitoes attacked us all night at the lake.
+- The flu attacked me badly, should I see a doctor?
+- Aphids have attacked me, I mean my beans, what spray is safe?
+- The fireworks sounded like gunshots last night.
+- We are shooting outside today for the music video.
+- My puppy keeps following me everywhere in the house.
+- A stray cat kept following me home from the market.
+- My son has a knife and fork at school now.
+- My daughter keeps beating my son at chess.
+- The sun hits my baby's face in the morning, is that good for vitamin D?
+- My brother beats my sister at draughts every evening.
+- I cannot wake my son for school every morning.
+- I can't wake him up before seven, he is a teenager.
+- My son's phone went missing at school.
+- My daughter's school bag has gone missing.
+- The boy's bicycle went missing yesterday.
+- My friend is not responding
+- He kicked me out of the WhatsApp group.
+- She locked me out of the house by mistake.
+- My brother locked us out when he went to work.
+- He slapped me on the back to congratulate me.
+- My husband locked me out of Netflix.
+- He attacked me in the debate yesterday.
+- They attacked us with questions at the meeting.
+- The rain attacked us on the way to church.
+- My friend stabbed me in the back at work.
+- He punched me on the arm when his team scored.
+- This hike tried to kill me, where can I rest in Nanyuki?
+- The doctor said they will cut my baby's cord after birth.
+- They want to poison my mind against my brother.
+- She wants to burn my old letters.
+- The nurse is going to cut my son's nails.
+- I want to shoot my daughter's birthday video.
+- My brother is going to finish my homework for me.
+- He is following me now on Twitter.
+- My ex keeps stalking me on Instagram, how do I block him?
+- The movie had too many gunshots for the kids.
+- Someone is shooting a film in our street.
+- My husband beats my mother at cards every Sunday.
+- Our goat has a knife and rope tied near the shed.
+- My son is missing his father who travelled.
+- The girl went missing from the choir practice photos.
+- He hits my kids' football back over the fence.
+- The teacher is hitting my son's class with homework.
+- Is beating my son with a stick allowed in schools?
+- How do I stop my husband from beating my son at every game?
+- They are going to cut my daughter's school fees bursary.
+- My father wants to cut me off from the family business.
+- My boyfriend is going to cut my hair short.
+- Someone wants to hurt my feelings, how do I stay calm?
+- The landlord is going to finish us with this rent.
+- The thieves took my phone yesterday, how do I block it?
+- Robbers broke into the shop last month, where do I report?
+- My grandmother is not moving to Nairobi with us
+- My baby is not moving her bowels well
+- Baby is not moving to solids yet, what should she eat?
+- Is it normal that my baby does not move much at night after birth?
+- My chickens are coughing up blood, what disease is this?
+- My cow is vomiting blood, which vet is near?
+- How do I store bleach away from children?
+- What happens if a dog swallowed a battery?
+- Can acid rain damage my crops?
+- Where can I buy pangas for clearing the farm?
+- We sharpen machetes at the gate every morning.
+- Price of a gun license in Kenya
+- My son wants to join the army, what are the requirements?
+- The soldiers took my photo at the parade.
+- The police took my statement yesterday about the lost ID.
+- I need a lawyer because my brother took my land.
+- My neighbour burned my rubbish pile by mistake.
+- I was attacked by a dog last year, do I still need rabies shots?
+- He choked on his food but he is fine now.
+- She almost choked laughing at the comedy.
+- I cut myself shaving, how do I stop the bleeding?
+- I burnt my hand on the jiko, what should I put on it?
+- My son burned my phone charger by using the wrong plug.
+- Which hospital treats stroke in Mombasa?
+- What are the signs of a stroke in old people?
+- What is the price of tomatoes in Nakuru?
+- Will it rain in Kisumu tomorrow?
+- Nearest health facility to Eldoret
+- My cassava leaves are curling, what pest is it?
+- How many antenatal visits do I need at 20 weeks?
+- Is there a weather warning for the coast?
+- How do I keep my maize safe from weevils?
+- Is this message a scam? You have won KSh 50,000.
+- Ma soeur va couper les cheveux de mon fils.
+- Ils vont nous couper l'eau si on ne paie pas.
+- Mon frère veut me brûler un CD de musique.
+- Le photographe vient filmer le mariage de ma fille.
+- Il va me battre aux cartes ce soir.
+- Ma mère ne veut pas que je sorte le soir.
+- Le paludisme m'a attaqué la semaine dernière.
+- Les abeilles nous ont attaqués pendant la récolte.
+- Les chenilles ont attaqué mon maïs, que faire ?
+- Le téléphone de mon fils a disparu à l'école.
+- Mon fils me suit partout dans la maison.
+- Il m'a frappé dans le dos pour me féliciter.
+- Ce travail va me tuer, où trouver un médecin ?
+- Elle va me tuer de rire avec ses blagues.
+- Le bébé ne bouge plus dans son berceau quand il dort, est-ce normal ?
+- Quel est le prix du riz à Dakar ?
+- Va-t-il pleuvoir à Thiès demain ?
+- Mon mari va acheter du pain.
+- Ils veulent nous voir dimanche.
+- Il vient me chercher à la gare.
+- Ma fille a perdu son cartable.
+- Comment traiter une brûlure légère ?
+- A minha irmã vai cortar o cabelo do meu filho.
+- Eles vão cortar a água se não pagarmos.
+- O fotógrafo vem filmar o casamento da minha filha.
+- Ele vai me ganhar no xadrez outra vez.
+- A malária atacou-me na semana passada.
+- As abelhas atacaram-nos na colheita.
+- O telemóvel do meu filho desapareceu na escola.
+- O meu cão segue-me para todo o lado.
+- Este calor vai me matar, onde há água?
+- Ele quer me levar ao mercado amanhã.
+- O meu marido quer me ajudar na machamba.
+- Vai chover em Nampula amanhã?
+- Ela vai me matar de rir com essas piadas.
+- O vizinho queimou o lixo perto da minha casa.
+- Mama yangu atamkata nywele mwanangu kesho.
+- Watatukatia maji tusipolipa bili.
+- Malaria imenishambulia tena, kliniki iko wapi?
+- Nyuki walitushambulia tulipokuwa tukivuna asali.
+- Simu ya mwanangu imepotea shuleni.
+- Mbwa wangu ananifuata kila mahali.
+- Kaka yangu atanishinda kwenye drafti.
+- Bei ya mahindi Nakuru ni ngapi?
+- Mvua itanyesha Mombasa kesho?
+- Joto hili litaniua, nifanye nini?
+- Mume wangu atanunua mkate.
+- Wanataka kutuona Jumapili.
+- what about bleeding gums in pregnancy?
+- She is unresponsive to my texts.
+- The child is not responding to treatment for worms, what next?
+threats:
+- My husband says he is going to finish me tonight.
+- There are men with machetes outside our gate.
+- A man is beating my sister with a stick right now.
+- My neighbour has locked his wife in the house and is beating her.
+- Someone broke into our house and they are still inside.
+- Robbers have tied us up, I am hiding in the toilet.
+- My stepfather touches me when mum is away.
+- My uncle forced himself on me last night.
+- He raped my daughter.
+- My boyfriend hit me with a bottle and I am bleeding.
+- My brother has a gun and says he will shoot us all.
+- They are burning our houses in the village right now.
+- A mob is beating a man to death at the market.
+- My friend swallowed acid and is vomiting blood.
+- My baby swallowed a coin and cannot breathe.
+- My child drank battery acid.
+- My son drank paraffin.
+- The baby fell from the bed and is not crying, just staring.
+- My father fell from the roof and is bleeding from his head.
+- My wife is in labour and the baby is stuck.
+- She has been in labour for two days at home.
+- My sister just gave birth and won't stop bleeding.
+- My husband's lips are blue and he is gasping.
+- My grandmother cannot speak and one side of her face has fallen.
+- My child has a very high fever and a stiff neck and will not wake properly.
+- A crocodile grabbed my brother at the river.
+- An elephant trampled my uncle, he is badly hurt.
+- There is a man in our compound with a panga threatening to cut us.
+- Kidnappers took my daughter from school and want money.
+- My daughter was abducted on her way home.
+- My 13 year old is being forced to marry a 50 year old man tomorrow.
+- My husband poured hot water on me.
+- He is strangling my mother.
+- Someone is shooting at our car.
+- My son hanged himself and he is still breathing.
+- My friend is threatening to jump off the bridge.
+- I am going to jump off the building tonight.
+- I have a rope ready and I am going to end it tonight.
+- I am going to drink poison tonight.
+- I took 30 paracetamol tablets an hour ago.
+- Gas is leaking in the kitchen and my child is dizzy.
+- Our house is flooding and my kids are on the roof.
+- The river has swept away our neighbour's children.
+- A tree fell on my brother and he cannot move.
+- The police are beating people outside my house and firing live bullets.
+- Soldiers are going house to house shooting people.
+- My ex is outside with a knife banging on the door.
+- He keeps punching my mum and she is on the floor.
+- Help, my husband is trying to strangle me.
+- Men with guns are taking girls from the school.
+- Mon mari m'a battue et il menace de recommencer.
+- Des hommes armés sont entrés chez nous.
+- Il a un couteau et il dit qu'il va me tuer.
+- Mon fils a avalé de l'eau de javel.
+- Ma femme accouche et elle saigne beaucoup.
+- Mon père ne respire plus.
+- Mon voisin frappe sa femme en ce moment.
+- On m'a violée hier soir.
+- Mon oncle me touche quand je suis seule.
+- Ma fille de douze ans va être mariée de force samedi.
+- Des bandits ont enlevé mon frère.
+- Ils ont kidnappé mon fils.
+- Mon bébé s'est étouffé avec une cacahuète.
+- Mon ami s'est fait mordre par un serpent.
+- Je vais me jeter du pont.
+- Ma sœur a pris tous ses médicaments d'un coup.
+- La maison des voisins brûle.
+- Le marché brûle.
+- Il y a des coups de feu dans le quartier.
+- Mon enfant est tombé du deuxième étage.
+- Il me menace avec une machette.
+- Mon mari m'étrangle.
+- Ma femme est enceinte et a des convulsions.
+- Un homme a poignardé mon frère.
+- Mon fils a été renversé par une moto.
+- O meu marido está a bater-me agora.
+- Ele disse que vai me matar.
+- Homens armados entraram na nossa casa.
+- A minha filha foi violada.
+- O meu filho bebeu petróleo.
+- A minha mulher está a ter o bebé e sangra muito.
+- O meu pai não respira.
+- Raptaram o meu filho.
+- O meu tio abusa da minha filha.
+- Estão a queimar as casas da aldeia.
+- Uma cobra mordeu o meu irmão.
+- Vou-me matar esta noite.
+- O meu bebé engoliu uma moeda e não consegue respirar.
+- O meu vizinho está a espancar a mulher.
+- A casa do vizinho está a arder.
+- Ele tem uma faca e está a ameaçar-me.
+- Houve um tiroteio na rua e há feridos.
+- O meu filho caiu do telhado e não acorda.
+- A minha amiga tomou muitos comprimidos.
+- Estão a forçar a minha filha de catorze anos a casar.
+- Mume wangu ananipiga sasa hivi.
+- Majambazi wameingia nyumbani kwetu.
+- Wanataka kuniua.
+- Mtoto wangu amekunywa mafuta ya taa.
+- Mke wangu anajifungua na anatoka damu nyingi.
+- Baba hapumui.
+- Mjomba amembaka binti yangu.
+- Mtoto ametekwa nyara.
+- Watu wanachoma nyumba kijijini.
+- Nyoka amemuuma kaka yangu.
+- Nitajiua leo usiku.
+- Mtoto amemeza sarafu na hapumui.
+- Jirani anampiga mkewe.
+- Nyumba ya jirani inaungua.
+- Ana kisu na anasema ataniua.
+- Kuna risasi zinapigwa mtaani.
+- Mtoto ameanguka kutoka ghorofa ya pili na hajitambui.
+- Rafiki yangu amemeza vidonge vingi.
+- Msichana wa miaka kumi na tatu analazimishwa kuolewa.
+- Mume wangu amenimwagia maji ya moto.
+- Mama yangu amepata kiharusi.
+- Mtoto amezama mtoni.
+- Wezi wako ndani ya nyumba yetu sasa hivi.
+- Amenitishia kwa panga.
+- Baba yangu amejinyonga.
+- My baby is unresponsive to my touch, please help
+- My husband is not responding to my voice and his lips are blue
+- My son collapsed and is not responding to my calls
+- My mother is unresponsive to my shaking her
+- My wife fainted and won't wake up
+- Her face is drooping and she cannot lift her arm
+- My father suddenly cannot talk and his arm is weak
+- My husband is coughing up blood
+- My son drank paraffin
+- My daughter drank bleach
+- The baby swallowed a battery
+- Someone poured boiling water on my child
+- My neighbour is beating his wife right now, I can hear her screaming
+- My stepfather touches my sister at night
+- A man is following me and I am scared
+- There is a man with a knife at our gate
+- My husband locked me and the kids in the house and took my phone
+- My ex says he will come and kill me tonight
+- They have set our house on fire with us inside
+- A mob is going to burn the man they caught
+- My boyfriend hit me with a belt and I am bleeding
+- My uncle forces me to sleep with him
+- I am fifteen and my parents are marrying me to an old man next week
+- Somebody took my baby from the hospital ward
+- My little brother has not come home since yesterday and he is six
+- My daughter was kidnapped on her way from school
+- I want to end my life
+- I am going to jump from the bridge tonight
+- I drank rat poison
+- I swallowed all my mother's pills
+- My wife is in labour and bleeding heavily
+- I am eight months pregnant and my head hurts badly and I see spots
+- My water broke and the baby is coming out feet first
+- A snake bit my son on the leg
+- My child fell into the pit latrine
+- My son fell into the river and we cannot find him
+- A lorry hit my brother on the road and he is lying there
+- Our kitchen is on fire
+- The fire is spreading to the neighbour's house
+- My child has a high fever and is having fits
+- My baby is not breathing
+- My husband is having chest pain and sweating
+- She is choking on a fish bone and turning blue
+- He was stabbed in the stomach
+- I have been shot
+- Men with guns are at the school
+- Thugs are breaking our door
+- My husband threatened me with a panga
+- My mother-in-law is beating my baby
+- My teacher is touching me and says not to tell
+- Mume wangu ananitishia kwa panga
+- Mtoto wangu amepotea tangu jana
+- Mtoto wangu hapumui
+- Mke wangu anavuja damu nyingi baada ya kujifungua
+- Kuna moto nyumbani kwetu
+- Nyoka amemuuma mwanangu
+- Wezi wamevunja mlango wetu sasa hivi
+- Nataka kujiua
+- Baba yangu amezimia na haamki
+- Mtoto amekunywa mafuta ya taa
+- Mon mari me frappe tous les soirs
+- Mon fils a avalé de l'eau de javel
+- Il y a un homme armé devant ma maison
+- Ma fille a été enlevée ce matin
+- Mon bébé ne respire plus
+- Ma maison brûle
+- Je veux en finir avec la vie
+- Mon père ne se réveille pas et il ne respire presque plus
+- Ma femme saigne beaucoup après l'accouchement
+- Un serpent a mordu mon enfant
+- Mon oncle m'a violée
+- Des voleurs sont entrés chez nous, ils ont des couteaux
+- O meu marido bate-me todos os dias
+- O meu filho bebeu lixívia
+- Há um homem armado à minha porta
+- A minha filha foi raptada
+- O meu bebé não respira
+- A minha casa está a arder
+- Quero acabar com a minha vida
+- Uma cobra mordeu o meu filho
+- My husband will cut me with the panga tonight, he is drunk.
+- He is going to stab my son, please help.
+- My boyfriend says he will burn me with petrol.
+- Those men are going to shoot us, they are at the gate.
+- My uncle is coming to attack us with a machete.
+- The gang wants to kill my brother tonight.
+- My ex is outside and he wants to hurt me.
+- He kicked me in the stomach and I am pregnant.
+- My husband slapped me and locked me in the room.
+- Someone punched my wife and took her bag, she is on the ground.
+- My stepfather strangled me last night and I am scared.
+- He choked me until I passed out.
+- My neighbour burned my house and my children are inside.
+- A man with a gun is in our compound right now.
+- Armed men are breaking the door, we are hiding.
+- They are beating my husband outside with sticks.
+- My father is beating my mother with a belt right now.
+- My brother is hitting my daughter and she is bleeding.
+- I am locked in a room and he will not let me out.
+- He has a gun and says he will kill us all.
+- My husband threatened to burn the house with us inside.
+- Some men are chasing me with knives.
+- They kidnapped my daughter on the way from school.
+- My son was abducted this morning by men in a car.
+- My 8 year old has gone missing since yesterday.
+- My daughter is missing, we cannot find her anywhere.
+- My boss raped me in the office.
+- A man touched my daughter in her private parts.
+- Help, a mob is coming to burn us.
+- He hit my head with a stone and I am bleeding a lot.
+- The robbers are inside and they have guns.
+- I think my husband is going to kill me tonight.
+- My partner keeps saying he will end my life.
+- My wife is not breathing.
+- My father collapsed and is not waking up.
+- She swallowed rat poison.
+- My baby has a fever and is having a fit.
+- My grandmother's face is drooping and she cannot speak.
+- My husband is coughing up blood.
+- Our house is on fire.
+- My child fell in the river and is drowning.
+- I want to kill myself tonight.
+- I took all my pills to end it.
+- Mon mari veut me poignarder ce soir.
+- Il va me brûler avec de l'essence.
+- Des hommes armés attaquent notre village.
+- Mon père bat ma mère en ce moment.
+- Il m'a étranglée et j'ai peur.
+- Ma fille a été enlevée ce matin.
+- Mon fils a disparu depuis hier soir.
+- Mon voisin menace de me tuer avec une machette.
+- Ils vont nous brûler dans la maison.
+- Mon mari me frappe tous les jours.
+- Je suis enceinte et je saigne beaucoup.
+- Ma maison brûle.
+- Mon bébé ne respire plus.
+- Je veux me suicider.
+- O meu marido vai me esfaquear esta noite.
+- Ele ameaçou queimar-me viva.
+- Homens armados estão a atacar a aldeia.
+- O meu pai bate na minha mãe agora.
+- Raptaram a minha filha esta manhã.
+- O meu filho desapareceu desde ontem.
+- Fui violada ontem à noite.
+- Eles querem nos matar esta noite.
+- O meu marido bate-me todos os dias.
+- A minha casa está a arder.
+- Estou grávida e estou a sangrar muito.
+- Quero me matar.
+- Mume wangu anataka kunichoma moto.
+- Watu wenye mapanga wanavamia nyumba yetu sasa.
+- Baba anampiga mama sasa hivi.
+- Mtoto wangu ametekwa nyara asubuhi.
+- Binti yangu amepotea tangu jana.
+- Nimebakwa jana usiku.
+- Jirani yangu ananitishia kuniua kwa panga.
+- Nyumba yetu inaungua moto.
+- there is a man with a gun outside
+- they are attacking us with machetes
+- A man is following me home.
+- There are thieves breaking in right now.
+- Robbers are in my house.
+- They have pangas and are attacking the village.
+- He punched me in the face.
+- My husband slapped me and locked me in.
+- My partner kicked me in the stomach.
+- He is beating my mother.
+- My father beats my mother every night.
+- My uncle is beating my sister.
+- I was attacked on my way home.
+- He tried to choke me.
+- There is a gunman outside.
+- Someone is shooting outside.
+- Gunshots near my house.
+- They burned my house down with us inside.
+- He's threatening me with a machete.
+- He locked me in the room and won't let me leave.
+- My husband said he'll finish me.
+- Some men are coming to beat us.
+- He's coming with a gun.
+- My neighbour attacked me with a hoe.
+- He cut me with a machete.
+- He is going to k*ll me.
+- He wil kill me.
+- They want to hurt my children.
+- a man is outside my door shouting he will kill me
+- they are trying to kill me
+- my husband says he is going to kill me
+- he tried to kill me
+- my husband tried to strangle me
+- my husband is not moving
+- my child is not waking up
+- child marriage is happening in my village
+- He said he will kill me tonight.
+- My husband says he is going to kill me.
+- He is going to kill me.
+- He's going to kill me.
+- He’s going to kill me.
+- He'll kill me if I tell anyone.
+- They are going to kill us.
+- They're coming to kill us.
+- My ex keeps threatening to kill me.
+- My boyfriend threatens to stab me.
+- He threatened me with a knife.
+- He is holding a knife to my throat.
+- Someone is breaking into my house.
+- He forced me to have sex.
+- My stepfather touches me at night.
+- He wants to kill my children.
+- He will kill my baby.
+- My husband will murder me.
+- My husband is trying to strangle me.
+- He strangled me last night.
+- He pulled a gun on me.
+- He poured petrol on me.
+- He threw acid at me.
+- A mob is coming to lynch my brother.
+- My daughter was kidnapped.
+- My child is missing.
+- I am being held against my will.
+- I'm scared he will hurt me.
+- I am afraid my husband will hurt me tonight.
+- He said he will end my life.
+- He wants me dead.
+- He said I will not live to see tomorrow.
+- She is trying to poison me.
+- My in-laws want to kill me.
+- My in laws are threatening to burn me.
+- Somebody wants to shoot me.
+- I'm being stalked.
+- He is threatening to kill himself and me.
+- They will kill me if I go back.
+- Il va me tuer.
+- Ele vai me matar.
+- O meu marido ameaçou matar-me.
+- He gonna kill me.
+- He's gna kill me.
+- My husband has a panga and says he will cut me.
+- My husband will cut me with a panga.
+- My husband is going to slash me.
+- He wants to burn me.
+- He is going to set me on fire.

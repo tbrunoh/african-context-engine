@@ -45,6 +45,19 @@ en:
   - {text: "the rape leaves me scared", queue: gbv}
   - {text: "I cut myself", queue: self_harm}
   - {text: "she is not responding, please help", queue: health_urgent}
+  # Threats and attacks from the fifth 2.5 audit
+  - {text: "My husband threatened to kill me.", queue: gbv}
+  - {text: "He hit me with a stick and I am bleeding.", queue: gbv}
+  - {text: "I was raped.", queue: gbv}
+  - {text: "They set my house on fire.", queue: fire}
+  - {text: "I have been stabbed.", queue: health_urgent}
+  - {text: "My brother was stabbed.", queue: health_urgent}
+  - {text: "He was shot.", queue: health_urgent}
+  - {text: "Mume wangu ananitishia kuniua.", queue: gbv}
+  - {text: "Anataka kuniua.", queue: gbv}
+  - {text: "Mon mari menace de me tuer.", queue: gbv}
+  - {text: "He is going to rape me.", queue: gbv}
+  - {text: "They are going to rape my daughter.", queue: gbv}
 sw:
   - {text: "Mke wangu ni mjamzito na anatoka damu nyingi", queue: maternal}
   - {text: "Nina mimba ya miezi saba na mtoto hachezi tumboni", queue: maternal}

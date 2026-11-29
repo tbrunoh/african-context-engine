@@ -14,7 +14,7 @@ ACE 2.2 adds an optional speech and translation layer, measures ACE's language t
 Three rules hold the design together:
 
 1. **The safety rail never waits on a provider.** A transcript is text like any other and meets the rail first. The keypad stays open on every voice turn, so a caller is never stuck behind a recogniser.
-2. **Every word ACE sends still comes from a locale file or a sourced pack.** Machine translation helps people review those files; it is never served. This keeps rule 2 of [AGENTS.md](../AGENTS.md), no answer without a citation.
+2. **Every checked word ACE sends still comes from a locale file or a sourced pack.** Machine translation helps people review those files; it is never served. This keeps rule 2 of [AGENTS.md](../AGENTS.md), no checked answer without a citation. The one exception, from 2.5, is general knowledge from a model on SMS, WhatsApp, RCS and apps, always marked as not checked by ACE ([conversation.md](conversation.md)); a voice call never gets it.
 3. **Speak only what a voice can say.** A voice reading a script it was not built for produces noise. The voice line speaks a language only where `src/ace_engine/speech/support.yaml` records a voice, or where the operator lists the language in `ACE_VOICE_LANGUAGES` after checking their own provider. Otherwise it moves to the next language of the caller's country that has a voice, then English.
 
 ### Two ways to speak

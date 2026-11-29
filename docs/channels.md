@@ -43,7 +43,9 @@ Set the voice callback to `https://your-host/voice?key=<ACE_WEBHOOK_SECRET>`. Ca
 1. Set `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET`, then register `https://your-host/whatsapp` as the webhook. ACE answers the verification request and rejects calls without a valid signature.
 2. To send replies, set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_API_VERSION`, and pass a `WhatsAppCloudSender` to the server.
 
-Since 15 January 2026 the WhatsApp Business API bars general purpose AI assistants. Run ACE on WhatsApp only as a scoped service operated by or for a named organisation, answering from its own packs.
+Since 15 January 2026 the WhatsApp Business API bars general purpose AI assistants. Run ACE on WhatsApp only as a scoped service operated by or for a named organisation, answering from its own packs. General knowledge from a model (2.5, [conversation.md](conversation.md)) answers beyond the packs, so ACE never gives them on a real WhatsApp line unless the operator sets `ACE_WHATSAPP_GENERAL_ANSWERS=on`. Follow-ups and suggestions still run there. The WhatsApp view of the phone on ace.korext.com is a demonstration, not a WhatsApp line, and shows general answers like the other channels.
+
+From 2.5, ACE sends the next steps under an answer as up to three reply buttons (titles of 20 characters or fewer), and every area of a partial name, such as the five states of Darfur, as a list message of up to ten rows in English, Swahili, French, Portuguese and Arabic. A tapped button comes back as an `interactive` message whose id carries either the question to ask or the service to run for the place already named.
 
 ## RCS with SMS fallback
 
@@ -83,7 +85,7 @@ On a public server (`ACE_PUBLIC=1`, see `ace_engine.app`), `phone` is ignored un
 
 ### The phone on the site
 
-`GET /try` serves a phone for USSD, SMS, voice, WhatsApp and RCS. It talks to `POST /try/ussd` (`{"country", "language", "text"}`, the USSD path so far) and `POST /try/message` (`{"country", "language", "channel", "text"}`), and `POST /try/forget` deletes the browser's session in every country. Each browser gets a random token in a cookie scoped to `/try`, kept for 24 hours; its sender is `web:<country>:<token>`, so it never needs or stores a phone number. All three accept only JSON, which a form on another site cannot send.
+`GET /try` serves a phone for USSD, SMS, voice, WhatsApp and RCS. It talks to `POST /try/ussd` (`{"country", "language", "text"}`, the USSD path so far) and `POST /try/message` (`{"country", "language", "channel", "text"}`, or `"service"` in place of text for a tapped next step), `POST /try/suggest` returns the suggestions for the last answer, read once and kept, and `POST /try/forget` deletes the browser's session in every country. Each browser gets a random token in a cookie scoped to `/try`, kept for 24 hours; its sender is `web:<country>:<token>`, so it never needs or stores a phone number. All four accept only JSON, which a form on another site cannot send.
 
 The MCP tools follow the same rule. `ask_ace` and `check_message` take the country when the assistant knows it, and with none they answer as for a caller outside ACE's 34 countries; `pest_check`, like the other service tools, requires it. No tool falls back to Kenya or any other country. A number in local format, such as 0712345678, carries no country either, so ACE gives it a private key and no country unless the deployment pins one with `--country`, which also gives local numbers that country's dialling code.
 

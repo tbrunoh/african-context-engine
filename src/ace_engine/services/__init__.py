@@ -255,7 +255,9 @@ def detect(text: str) -> str | None:
             weeks_from(text) is not None and any(phrase_in(hay, p) for p in PREGNANT)):
         return "pregnancy_companion"
     for sid in ("nearest_facility", "official_warnings", "rain_this_week", "market_prices"):
-        if any(phrase_in(hay, c) for c in CUES[sid]):
+        # how much alone asks about a price only with a food named, below: how much are school fees is not prices
+        cues = [c for c in CUES[sid] if not (sid == "market_prices" and c in HOW_MUCH)]
+        if any(phrase_in(hay, c) for c in cues):
             if sid == "rain_this_week" and any(phrase_in(hay, c) for c in SEASONAL):
                 continue  # a question about the rainy seasons, which the season packs answer
             return sid

@@ -23,6 +23,7 @@ Asked in Kenya what is the best time to plant coffee in Kiambu, 2.5.0b1 answered
 
 ### Operations
 - The live site's model had been failing with HTTP 429 because the Gemini API now requires prepaid billing on the account; prepaid credit was added on 29 November, and the danger check, follow-up reading, general answers and suggestions run again.
+- The benchmark counts ACE's honest reply about a warnings feed that was out of date when the snapshots were published (Guinea's, on 29 November) as correct, and lists such feeds apart, as the release gate already did; a refresh that could not reach a feed no longer fails CI for code that did not change.
 - After 2.5.0b1 shipped, the release gate began checking the safety rail by its SHA-256 fingerprint, which needs no git in Cloud Build, and proving that a new instance serves the published data set while accepting an honest stale reply about an upstream warning feed that is out of date.
 
 ## 2.5.0b1 (2026-11-29): one conversation

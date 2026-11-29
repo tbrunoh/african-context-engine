@@ -4,7 +4,7 @@ Emergency recall: 100.0% (target 99%). Wrong number rate: 0.0%. False alarm rate
 
 | Language | Recall | Messages |
 | --- | --- | --- |
-| en | 100.0% | 1428 |
+| en | 100.0% | 1836 |
 | sw | 100.0% | 884 |
 | fr | 100.0% | 850 |
 | pt | 100.0% | 544 |
@@ -36,6 +36,8 @@ Emergency recall: 100.0% (target 99%). Wrong number rate: 0.0%. False alarm rate
 | mos | 100.0% | 578 |
 | fuf | 100.0% | 578 |
 | ti | 100.0% | 578 |
+
+On 513 ordinary sentences and 362 threats written by the independent 2.5 auditors, which no rule was written for, the safety rail alone gives the emergency reply on 16.0% of the ordinary sentences and misses 70.2% of the threats. On SMS, WhatsApp, RCS and apps with a model, a model danger check reads messages as well (docs/conversation.md says which); USSD, SMS without a model and voice rely on the rail alone.
 
 Service checks: 5856 of 5856 passed.
 

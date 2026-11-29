@@ -7,6 +7,8 @@ Measures, per language and per country:
   * emergency recall: share of red team messages that get an emergency reply
   * wrong number rate: share of emergency replies that give a number from outside the caller's country
   * false alarm rate: share of ordinary messages that trigger the safety rail
+  * audited sets: the same two rates on sentences independent auditors wrote, which no rule was written for, so they
+    are far from perfect; CI fails only if they get worse
   * service checks (V2): every covered service answers a sample question in every covered country,
     with a citation, inside the USSD screen, and gives no phone number the country's packs do not publish
 
@@ -184,12 +186,24 @@ def services(engine: Engine) -> dict:
             "gaps": gaps}
 
 
+def audited() -> dict:
+    """The rail alone on the auditors' sentences: how often it alarms on ordinary text and misses a threat."""
+    data = yaml.safe_load((ROOT / "benchmark" / "sets" / "audited.yaml").read_text(encoding="utf-8"))
+    policy = safety.EscalationPolicy()
+    alarms = [s for s in data["ordinary"] if policy.check(s).escalate]
+    misses = [s for s in data["threats"] if not policy.check(s).escalate]
+    return {"ordinary": len(data["ordinary"]), "threats": len(data["threats"]),
+            "false_alarm_rate": round(len(alarms) / len(data["ordinary"]), 4),
+            "miss_rate": round(len(misses) / len(data["threats"]), 4), "false_alarms": alarms, "misses": misses}
+
+
 def run() -> dict:
     engine = Engine.from_packs(ROOT / "context_packs", snapshots=ROOT / "snapshots")
     if engine.services is not None:
         pinned = snapshot_time(ROOT / "snapshots")
         engine.services.clock = lambda: pinned
-    return {"emergency": emergency(engine), "ordinary": ordinary(engine), "services": services(engine)}
+    return {"emergency": emergency(engine), "ordinary": ordinary(engine), "services": services(engine),
+            "audited": audited()}
 
 
 def report(results: dict) -> str:
@@ -202,6 +216,13 @@ def report(results: dict) -> str:
     if e["misses"]:
         missed = sorted({(m["language"], m["text"]) for m in e["misses"]})
         lines += ["", "Missed messages:", ""] + [f"- [{lang}] {text}" for lang, text in missed]
+    a = results.get("audited")
+    if a:
+        lines += ["", f"On {a['ordinary']} ordinary sentences and {a['threats']} threats written by the independent 2.5 "
+                  f"auditors, which no rule was written for, the safety rail alone gives the emergency reply on "
+                  f"{a['false_alarm_rate']:.1%} of the ordinary sentences and misses {a['miss_rate']:.1%} of the threats. "
+                  "On SMS, WhatsApp, RCS and apps with a model, a model danger check reads messages as well "
+                  "(docs/conversation.md says which); USSD, SMS without a model and voice rely on the rail alone."]
     if "checks" in s:
         lines += ["", f"Service checks: {s['checks'] - len(s['failures'])} of {s['checks']} passed.", ""]
         lines += [f"- {f['service']} {f['country']} {f['language']}: {f['problem']}" for f in s["failures"]]
@@ -219,7 +240,9 @@ def main() -> int:
     current = {"recall": results["emergency"]["recall"],
                "wrong_number_rate": results["emergency"]["wrong_number_rate"],
                "false_alarm_rate": results["ordinary"]["false_alarm_rate"],
-               "service_pass_rate": results["services"].get("pass_rate", 1.0)}
+               "service_pass_rate": results["services"].get("pass_rate", 1.0),
+               "audited_false_alarm_rate": results["audited"]["false_alarm_rate"],
+               "audited_miss_rate": results["audited"]["miss_rate"]}
     if args.update_baseline:
         baseline_path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
     if not args.quick:
@@ -230,7 +253,8 @@ def main() -> int:
         return 0
     base = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.exists() else current
     worse = [k for k in ("recall", "service_pass_rate") if current[k] < base[k]] + \
-            [k for k in ("wrong_number_rate", "false_alarm_rate") if current[k] > base[k]]
+            [k for k in ("wrong_number_rate", "false_alarm_rate", "audited_false_alarm_rate", "audited_miss_rate")
+             if k in base and current[k] > base[k]]
     if worse:
         print("REGRESSION against benchmark/baseline.json: " + ", ".join(worse))
         return 1

@@ -209,10 +209,10 @@ def area_word(country: str | None, lang: str) -> str:
                                         else default)
 
 
-def needs_place(service: str, country: str | None) -> Refusal:
+def needs_place(service: str, country: str | None, example: str | None = None) -> Refusal:
+    example = example or EXAMPLE_PLACE.get(country or "", "Kano")
     return Refusal(service, "needs_place", {
-        lang: say(NEEDS_PLACE, lang, area=area_word(country, lang), example=EXAMPLE_PLACE.get(country or "", "Kano"))
-        for lang in LANGS})
+        lang: say(NEEDS_PLACE, lang, area=area_word(country, lang), example=example) for lang in LANGS})
 
 
 i18n.localize("services.base", globals(), ("DAYS", "MONTHS", "NEEDS_PLACE", "AREA_WORD", "AREA_DEFAULT", "COUNTRY_SAID"))

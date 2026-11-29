@@ -6,7 +6,7 @@ title: Kenya mobile money safety
 description: >-
   How to spot and report M-PESA fraud, from Safaricom's fraud awareness pages.
   Powers the Scam Shield and answers questions about suspicious calls and messages.
-version: 1.0.0
+version: 1.0.1
 order: 4
 labels:
   en: M-PESA safety
@@ -105,7 +105,7 @@ facts:
     vertical: finance
     kind: action
     subjects: [mpesa]
-    keywords: [report, ripoti, 333, block, zuia, forward, tuma]
+    keywords: [report, ripoti, kuripoti, scam, utapeli, ulaghai, 333, block, zuia, forward, tuma]
     contacts:
       - {label: Safaricom fraud reporting (SMS), number: "333", queues: [fraud], free: true}
     translations:

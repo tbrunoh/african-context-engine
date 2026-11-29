@@ -73,7 +73,7 @@ from .channels import (
 from .channels import rcs as rcs_channel
 from .countries import COUNTRIES
 from .engine import Engine
-from .models import Channel, GeoPoint, Message
+from .models import Channel, GeoPoint, Message, Reply
 from .safety import contacts_for
 from .scam import analyse
 
@@ -299,8 +299,10 @@ class AceApp:
             location = None
             if data.get("lat") is not None and data.get("lon") is not None:
                 location = GeoPoint(float(data["lat"]), float(data["lon"]), data.get("altitude_m"))
+            # via api: a program asked, whatever channel it names for the length of the reply, so no model reads a
+            # follow-up, answers from general knowledge or suggests (docs/conversation.md)
             message = Message(channel=channel, sender=_sender(data, self.trust_phone), text=text,
-                              language=data.get("language"), location=location)
+                              language=data.get("language"), location=location, raw={"via": "api"})
             reply = self.engine.handle(message)
             site.log_answer("/v1/ask", channel.value, self.engine.country_for(message.sender), reply.kind.value,
                             reply.language)
@@ -336,7 +338,7 @@ class AceApp:
         """The simulated phone: one private web session per browser, held in a cookie scoped to /try."""
         if not environ.get("CONTENT_TYPE", "").startswith("application/json"):
             return _json(400, {"error": "send JSON"})  # a cross site form cannot send JSON, so this stops forged posts
-        handler = {"/try/ussd": site.try_ussd, "/try/message": site.try_message,
+        handler = {"/try/ussd": site.try_ussd, "/try/message": site.try_message, "/try/suggest": site.try_suggest,
                    "/try/forget": site.try_forget}.get(path)
         if handler is None:
             return _json(404, {"error": "not found"})
@@ -356,21 +358,38 @@ class AceApp:
             message = self.wa.parse_inbound(data)
         except ValueError:
             return _json(200, {"status": "ignored"})  # delivery receipts and status updates
-        reply = self.engine.handle(message)
+        reply = self._reply(message)
         parts = self.wa.render(reply)
+        rows = self.wa.rows(reply)
+        buttons = [] if rows else self.wa.buttons(reply)
         if self.whatsapp_sender is not None:
-            for part in parts:
-                self.whatsapp_sender.send(message.sender, part)
-        return _json(200, {"kind": reply.kind.value, "messages": parts, "sent": self.whatsapp_sender is not None})
+            for i, part in enumerate(parts):
+                if i == len(parts) - 1 and rows:  # every area of a partial name, as a list
+                    self.whatsapp_sender.send(message.sender, part, rows=rows, language=reply.language)
+                elif i == len(parts) - 1 and buttons:  # the next steps, as reply buttons
+                    self.whatsapp_sender.send(message.sender, part, buttons)
+                else:
+                    self.whatsapp_sender.send(message.sender, part)
+        return _json(200, {"kind": reply.kind.value, "messages": parts, "buttons": buttons, "rows": rows,
+                           "sent": self.whatsapp_sender is not None})
+
+    def _reply(self, message: Message) -> Reply:
+        """A tapped next step that names a service runs it for the place already named; anything else is a message."""
+        from .services import SERVICES
+
+        service = (message.raw or {}).get("service")
+        if service and self.engine.services is not None and service in SERVICES:
+            return self.engine.run_service(service, message)
+        return self.engine.handle(message)
 
     def _rcs(self, data: dict[str, Any]) -> tuple[str, list[tuple[str, str]], bytes]:
         try:
             message = self.rcs.parse_inbound(data)
         except ValueError:
             return _json(200, {"status": "ignored"})  # delivery, read and typing events
-        reply = self.engine.handle(message)
+        reply = self._reply(message)
         text = self.rcs.render(reply)[0]
-        sent = self.rcs_delivery.send(message.sender, text, rcs_channel.chips_for(reply), sms_text=reply.text)
+        sent = self.rcs_delivery.send(message.sender, text, rcs_channel.chip_items(reply), sms_text=reply.text)
         return _json(200, {"kind": reply.kind.value, "messages": sent["parts"], "channel": sent["channel"]})
 
     @staticmethod
@@ -425,7 +444,9 @@ _CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 
 def _secure(headers: list[tuple[str, str]], path: str) -> list[tuple[str, str]]:
     """Security headers on every response, so they hold behind any proxy or load balancer."""
     out = list(headers) + [("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "strict-origin-when-cross-origin"),
-                           ("X-Frame-Options", "DENY"), ("Permissions-Policy", "geolocation=(), camera=(), microphone=()")]
+                           ("X-Frame-Options", "DENY"),
+                           # the phone may use the microphone for speech input, on this site only
+                           ("Permissions-Policy", "geolocation=(), camera=(), microphone=(self)")]
     if any(k == "Content-Type" and v.startswith("text/html") for k, v in headers):
         out.append(("Content-Security-Policy", _CSP))
     if path.startswith("/v1/"):

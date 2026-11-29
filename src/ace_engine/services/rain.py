@@ -10,6 +10,7 @@ from datetime import date
 
 from .. import i18n
 from ..countries import COUNTRIES
+from ..text import tokens
 from .base import (
     LANGS,
     Answer,
@@ -27,6 +28,20 @@ from .base import (
 )
 
 LIKELY, POSSIBLE, HEAVY = 0.6, 0.3, 0.3
+
+# A question about one day gets that day, not the week: And tomorrow? Na kesho? Et demain ?
+_DAY_WORDS = {0: frozenset(tokens("today tonight leo usiku hoje")) | {"aujourd"},
+              1: frozenset(tokens("tomorrow kesho demain amanha")), 2: frozenset(tokens("keshokutwa"))}
+_WEEK_WORDS = frozenset(tokens("week weekend wiki semaine semana days siku jours dias"))
+
+
+def day_asked(text: str) -> int | None:
+    """How many days from today a question asks about, when it asks about one day only."""
+    words = set(tokens(text))
+    if words & _WEEK_WORDS:
+        return None
+    found = [offset for offset, names in _DAY_WORDS.items() if words & names]
+    return found[0] if len(found) == 1 else None
 
 WORDS = {
     "likely": {"en": "likely", "sw": "inatarajiwa", "fr": "probable"},
@@ -115,6 +130,9 @@ class RainService:
                            [cite_snapshot(snap)] if snap else [])
         today = q.now.date()
         days = [(date.fromisoformat(d[0]), d) for d in rec["days"] if date.fromisoformat(d[0]) >= today][:7]
+        offset = day_asked(q.text)
+        if offset is not None:
+            days = [(d, row) for d, row in days if (d - today).days == offset] or days
         if not days:
             return Refusal(self.id, "stale", all_langs(STALE, place=place.name, met=met), [cite_snapshot(snap)])
         runs = group([(d, classify(row[1])) for d, row in days])

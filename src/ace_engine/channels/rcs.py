@@ -43,7 +43,7 @@ from typing import Any
 from .. import i18n
 from ..countries import country_for_msisdn
 from ..models import Attachment, Channel, GeoPoint, Message, Reply, ReplyKind
-from .base import ChannelAdapter
+from .base import ChannelAdapter, decode_tap, encode_tap, tap_items
 from .sms import SmsAdapter
 
 RCS_MAX_TEXT = 3072          # text limit of one agent message
@@ -80,12 +80,13 @@ class RcsAdapter(ChannelAdapter):
         sender = str(event.get("senderPhoneNumber") or "")
         if not sender or event.get("eventType"):
             raise ValueError("Payload holds no user message")  # delivery, read and typing events
-        text, attachments, location = "", [], None
+        text, attachments, location, service = "", [], None, None
         if "text" in event:
             text = str(event["text"])
         elif "suggestionResponse" in event:
             choice = event["suggestionResponse"]
-            text = str(choice.get("text") or _postback_text(choice.get("postbackData")))
+            text, service = decode_tap(_postback_text(choice.get("postbackData")))
+            text = text or ("" if service else str(choice.get("text") or ""))
         elif "location" in event:
             loc = event["location"]
             location = GeoPoint(float(loc["latitude"]), float(loc["longitude"]))
@@ -95,7 +96,8 @@ class RcsAdapter(ChannelAdapter):
                                           mime_type=file.get("mimeType")))
         return Message(channel=self.channel, sender=sender if sender.startswith("+") else "+" + sender,
                        text=text.strip(), attachments=attachments, location=location,
-                       raw={"messageId": event.get("messageId"), "agentId": event.get("agentId")})
+                       raw={"messageId": event.get("messageId"), "agentId": event.get("agentId"),
+                            **({"service": service} if service else {})})
 
     def render(self, reply: Reply) -> list[str]:
         text = reply.text.strip()
@@ -121,24 +123,46 @@ def chip_word(command: str, language: str) -> str:
     return str(words[0]).capitalize() if words else _CHIP_WORDS["en"][command]
 
 
-def chips_for(reply: Reply) -> list[str]:
-    """Suggested replies after a reply: none after an emergency, so the numbers stay the focus."""
+def chip_items(reply: Reply) -> list[dict[str, str]]:
+    """Suggested replies after a reply, each a label and what a tap sends back: none after an emergency, so the
+    numbers stay the focus. The next steps ACE suggests come first, then the commands. After a general answer there
+    is no MORE: ACE has nothing checked to add to it."""
     if reply.kind is ReplyKind.EMERGENCY:
         return []
-    names = ("more", "sources", "help") if reply.kind is ReplyKind.ANSWER else ("help",)
-    return [chip_word(n, reply.language) for n in names]
+    items = tap_items(reply)
+    # every area of a partial name (Darfur has five), otherwise three next steps
+    offered = [{"label": i["label"], "postback": encode_tap(i)} for i in items][:8 if any(i.get("choice") for i in items)
+                                                                              else 3]
+    model = any(a.get("type") == "model_answer" for a in reply.actions)
+    names = (("sources", "help") if model else ("more", "sources", "help")) if reply.kind is ReplyKind.ANSWER \
+        else ("help",)
+    commands = [{"label": chip_word(n, reply.language), "postback": f"txt:{chip_word(n, reply.language)}"}
+                for n in names]
+    seen: set[str] = set()
+    return [c for c in [*offered, *commands] if not (c["label"].casefold() in seen or seen.add(c["label"].casefold()))]
 
 
-def suggestions(labels: Iterable[str]) -> list[dict[str, Any]]:
-    """Suggested reply chips: at most 11, each cut to 25 characters. Tapping one sends its label back."""
-    chips = []
-    for label in list(dict.fromkeys(str(x).strip() for x in labels if str(x).strip()))[:RCS_MAX_SUGGESTIONS]:
-        short = label[:RCS_MAX_SUGGESTION_TEXT]
-        chips.append({"reply": {"text": short, "postbackData": base64.b64encode(label.encode()).decode()}})
-    return chips
+def chips_for(reply: Reply) -> list[str]:
+    """The labels of chip_items, as the phone on the website shows them."""
+    return [c["label"] for c in chip_items(reply)]
 
 
-def agent_message(text: str, chips: Iterable[str] = (), traffic_type: str | None = None) -> dict[str, Any]:
+def suggestions(labels: Iterable[str | dict[str, str]]) -> list[dict[str, Any]]:
+    """Suggested reply chips: at most 11, each cut to 25 characters. A chip given as a label sends its label back;
+    one given as {label, postback} sends its postback, such as a service to run."""
+    chips, seen = [], set()
+    for item in labels:
+        label = str(item["label"] if isinstance(item, dict) else item).strip()
+        back = str(item.get("postback") or f"txt:{label}") if isinstance(item, dict) else label
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        chips.append({"reply": {"text": label[:RCS_MAX_SUGGESTION_TEXT],
+                                "postbackData": base64.b64encode(back.encode()).decode()}})
+    return chips[:RCS_MAX_SUGGESTIONS]
+
+
+def agent_message(text: str, chips: Iterable[str | dict[str, str]] = (), traffic_type: str | None = None) -> dict[str, Any]:
     """The body of phones.agentMessages.create for a text message with optional suggested replies."""
     content: dict[str, Any] = {"text": text[:RCS_MAX_TEXT]}
     rendered = suggestions(chips)

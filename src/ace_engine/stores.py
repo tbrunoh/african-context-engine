@@ -5,7 +5,8 @@ deployment asks for them. Install them with pip install "ace-engine[cloud]".
 
 FirestoreProfileStore
     One document per person in the profiles collection, keyed by the same salted HMAC as the store in memory. Each
-    message reads the profile once and writes it once, after the reply. No conversation history is kept. Every
+    message reads the profile once and writes it once, after the reply. Only the last two exchanges are kept, each cut
+    to 280 characters, so a follow-up continues the conversation; an emergency clears them. Every
     document carries expires_at, 24 hours after its last write; a Firestore TTL policy on that field deletes it, and
     every read ignores a document past its time, because Firestore deletes expired documents within about a day.
     FORGET deletes the document, and nothing written later in the same message brings it back.
@@ -28,7 +29,7 @@ from .models import Channel, GeoPoint
 
 PROFILE_TTL = timedelta(hours=24)
 _SCALARS = ("language", "last_query", "pending_service", "pending_text", "pending_language", "pending_asked",
-            "last_service", "opted_out")
+            "last_service", "last_language", "last_kind", "opted_out")
 
 
 def profile_to_doc(profile: Profile, now: datetime | None = None) -> dict[str, Any]:
@@ -41,6 +42,8 @@ def profile_to_doc(profile: Profile, now: datetime | None = None) -> dict[str, A
         "last_topic": list(profile.last_topic) if profile.last_topic else None,
         "last_fact_ids": list(profile.last_fact_ids),
         "last_sources": list(profile.last_sources),
+        "context": [{"role": r, "text": t} for r, t in profile.context],
+        "suggested": [dict(i) for i in profile.suggested] if profile.suggested is not None else None,
         "last_place": list(profile.last_place) if profile.last_place else None,
         "channels": [c.value for c in profile.channels],
         "updated_at": now,
@@ -62,13 +65,20 @@ def profile_from_doc(key: str, doc: dict[str, Any]) -> Profile:
     if doc.get("last_place"):
         profile.last_place = tuple(doc["last_place"])  # type: ignore[assignment]
     profile.last_sources = list(doc.get("last_sources") or [])
+    profile.context = [[str(t["role"]), str(t["text"])] for t in doc.get("context") or []
+                      if isinstance(t, dict) and t.get("role") in ("user", "ace", "model") and isinstance(t.get("text"), str)]
+    suggested = doc.get("suggested")
+    # a damaged stored item is dropped, never shown as the word None
+    profile.suggested = [{str(k): v for k, v in i.items() if isinstance(v, str)} for i in suggested
+                         if isinstance(i, dict) and isinstance(i.get("label"), str)] \
+        if isinstance(suggested, list) else None
     profile.last_fact_ids = list(doc.get("last_fact_ids") or [])
     profile.channels = [Channel(c) for c in doc.get("channels") or [] if c in {ch.value for ch in Channel}]
     return profile
 
 
 class FirestoreProfileStore(ProfileStore):
-    """Profiles in Firestore, shared by every instance of the service, with no history and a 24 hour life."""
+    """Profiles in Firestore, shared by every instance of the service, with two short exchanges and a 24 hour life."""
 
     def __init__(self, client: Any = None, collection: str = "profiles", salt: str | None = None,
                  default_country_code: str | None = None) -> None:

@@ -74,7 +74,7 @@ def build_tools(engine: Engine) -> dict[str, Any]:
         sender = (f"+{COUNTRIES[code].dial}7{secrets.randbelow(10**8):08d}" if code
                   else f"+888{secrets.randbelow(10**9):09d}")
         reply = engine.handle(Message(channel=Channel.AGENT, sender=sender, text=question,
-                                      language=language, location=location))
+                                      language=language, location=location, raw={"via": "mcp"}))
         engine.profiles.forget(sender)  # one question, one profile: nothing builds up in a long running server
         return reply.to_dict()
 

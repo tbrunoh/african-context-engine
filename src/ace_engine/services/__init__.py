@@ -181,7 +181,47 @@ _REPLIES = frozenset(tokens(
 # Words a follow-up adds to a place name: What about Nakuru? And in Lagos? Et à Kolda ? Je, Nakuru?
 _FOLLOW = frozenset(tokens(
     "what about and how in at for there then also too whats et a au aux en pour quoi de la le les na je vipi huko "
-    "kwa nini e em no para sobre ya ni"))
+    "kwa nini e em no para sobre ya ni the of it is will"))
+# Words a follow-up uses to change only the time: And tomorrow? What about this weekend? Na kesho? Et demain ?
+_WHEN = frozenset(tokens(
+    "today tomorrow tonight weekend week next this coming morning afternoon evening later "
+    "leo kesho keshokutwa wiki ijayo hii jioni asubuhi usiku "
+    "aujourd hui demain soir matin semaine prochaine ce cette week end "
+    "hoje amanha manha semana proxima esta este fim"))
+# Words that point back at the place already named: there, here, huko, hapo, là, lá, ali.
+_HERE = frozenset(tokens("there here same place huko hapo hapa pale la ici aqui ali la bas"))
+# Shorter labels where a service's title is longer than a WhatsApp button allows, each cut from that title.
+BUTTON_TITLES: dict[str, dict[str, str]] = {
+    "nearest_facility": {"en": "Nearest facility", "sw": "Kituo cha afya", "fr": "Centre de santé",
+                         "pt": "Unidade de saúde", "om": "Dhaabbata fayyaa", "so": "Xarunta caafimaadka"},
+    "official_warnings": {"so": "Digniinaha"},
+    "pregnancy_companion": {"pt": "Gravidez"},
+}
+# What to offer after each service when no model can read the person's intent: two other services for the same
+# place, in the order a person deciding something usually asks them.
+NEXT_STEPS = {
+    "rain_this_week": ("official_warnings", "market_prices"),
+    "official_warnings": ("rain_this_week", "nearest_facility"),
+    "market_prices": ("rain_this_week", "official_warnings"),
+    "nearest_facility": ("official_warnings", "rain_this_week"),
+    "pregnancy_companion": ("nearest_facility",),
+    "pest_check": ("rain_this_week", "market_prices"),
+}
+
+
+def answered_name(text: str) -> str | None:
+    """The answer to ACE's own question for a place, typed small or not: gotham, in gotham, huko gotham. Never a
+    reply word such as ok or an everyday word."""
+    words = text.strip(" ?.!,;:'\"«»“”").split()
+    while words and tokens(words[0]) and all(t in _FOLLOW for t in tokens(words[0])):
+        words = words[1:]
+    if not 1 <= len(words) <= 3:
+        return None
+    for word in words:
+        folded = tokens(word)
+        if not folded or folded[0] in _REPLIES or _known_word(folded[0]):
+            return None
+    return " ".join(words)
 
 
 def bare_name(text: str) -> str | None:
@@ -200,6 +240,7 @@ def bare_name(text: str) -> str | None:
 def needs_named_place(service: str, country: str | None, name: str) -> Refusal:
     """Ask for the area again, starting with the name ACE could not place, so the caller sees why."""
     refusal = needs_place(service, country)
+    name = name[:1].upper() + name[1:]  # gotham is echoed as Gotham, a name
     refusal.text = {lang: f"{name}? {text}" for lang, text in refusal.text.items()}
     refusal.data = {**(refusal.data or {}), "unknown_place": name}
     return refusal
@@ -274,14 +315,93 @@ class ServiceHub:
         rest = [t for t in tokens(text) if t not in named and t not in _FOLLOW]
         return None if rest else place
 
+    def follow_up_choice(self, text: str, country: str | None) -> list[Place]:
+        """The areas a short follow-up could mean, when its name is part of several: What about Zanzibar?"""
+        if not country or self.places.find(text, country) is not None:
+            return []
+        found = self.places.candidates(text, country)
+        if len(found) < 2:
+            return []
+        named = {t for p in found for t in tokens(p.name)}
+        rest = [t for t in tokens(text) if t not in named and t not in _FOLLOW]
+        return [] if rest else found
+
     @staticmethod
     def follow_up_unknown(text: str) -> str | None:
-        """The place a short follow-up names that ACE does not know: And in Gotham?"""
+        """The place a short follow-up names that ACE does not know: And in Gotham? What about Gotham? Never a food,
+        a crop or a word from ACE's packs, such as What about Malaria? or And Beans?"""
         name = unknown_place(text)
         if not name:
+            # No word for where: What about Gotham? And Gotham? The name is what is left after the follow-up words.
+            words = text.strip(" ?.!,;:'\"«»“”").split()
+            while words and tokens(words[0]) and all(t in _FOLLOW for t in tokens(words[0])):
+                words = words[1:]
+            name = bare_name(" ".join(words)) if words else None
+        if not name or wanted_food(name) or crop_in(name) or any(_known_word(t) for t in tokens(name)):
             return None
         rest = [t for t in tokens(text) if t not in set(tokens(name)) and t not in _FOLLOW]
         return None if rest else name
+
+    @staticmethod
+    def follow_up_detail(text: str, service: str | None) -> bool:
+        """A short follow-up that keeps the last service and place and changes only the time or the food:
+        And tomorrow? What about this weekend? Na kesho? Et demain ? And beans?"""
+        if service not in PLACE_SERVICES:
+            return False
+        words = tokens(text)
+        if not words or len(words) > 6:
+            return False
+        food = service == "market_prices" and wanted_food(text) is not None
+        foods = set(tokens(wanted_food(text) or "")) if food else set()
+        rest = [t for t in words if t not in _FOLLOW and t not in _WHEN and t not in _HERE]
+        rest = [t for t in rest if not (food and (t in foods or wanted_food(t)))]
+        changed = food or any(t in _WHEN or t in _HERE for t in words)
+        return changed and not rest
+
+    def next_steps(self, service: str, country: str | None, language: str) -> list[dict[str, str]]:
+        """Two services worth offering after an answer, available in the caller's country, as tappable suggestions,
+        each labelled short enough for a WhatsApp button (BUTTON_TITLES)."""
+        out: list[dict[str, str]] = []
+        for sid in NEXT_STEPS.get(service, ()):
+            svc = SERVICES[sid]
+            if country:
+                try:
+                    ok, _ = svc.coverage(country, self.ctx)
+                except Exception:  # noqa: BLE001  a suggestion is never worth an error
+                    ok = False
+                if not ok:
+                    continue
+            titles = {**(getattr(svc, "title", {}) or {}), **BUTTON_TITLES.get(sid, {})}
+            out.append({"service": sid, "label": titles.get(language) or titles.get("en") or sid})
+        return out[:2]
+
+    @staticmethod
+    def typed_name(text: str, options: list[Place]) -> str:
+        """The word of the message that is part of the offered names, written as the names write it: pemba is Pemba."""
+        for word in re.findall(r"[^\W\d_][\w'’-]*", text):
+            folded = tokens(word)
+            if folded:
+                for place in options:
+                    for part in place.name.replace("/", " ").split():
+                        if tokens(part) == folded:
+                            return part
+        return options[0].name
+
+    def choice(self, service: str, country: str | None, typed: str, options: list[Place]) -> Refusal:
+        """Ask which of several areas a partial name means, naming them all, and offer each as a suggestion:
+        Zanzibar? Which region are you in? Reply with its name, for example Zanzibar North, Zanzibar South & Central
+        or Zanzibar Urban/West."""
+        from ..safety import OR_WORD
+
+        names = [p.name for p in options]
+        texts = {}
+        for lang in LANGS:
+            joined = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {OR_WORD.get(lang, 'or')} {names[-1]}"
+            texts[lang] = f"{typed}? " + needs_place(service, country, example=joined).text[lang]
+        refusal = needs_place(service, country)
+        refusal.text = texts
+        refusal.data = {**(refusal.data or {}), "choices": names, "typed": typed}
+        return refusal
 
     def run(self, service_id: str, text: str, country: str | None, language: str, max_chars: int,
             location: GeoPoint | None = None, remembered: tuple[str, str] | None = None,
@@ -289,7 +409,12 @@ class ServiceHub:
         service = SERVICES[service_id]
         if place is None and location is None and country and service_id in PLACE_SERVICES \
                 and self.places.has(country) and self.places.find(text, country) is None:
-            named = unknown_place(text)
+            options = self.places.candidates(text, country)
+            if len(options) >= 2:
+                refusal = self.choice(service_id, country, self.typed_name(text, options), options)
+                refusal.text = {lang: truncate_words(t, max_chars) for lang, t in refusal.text.items()}
+                return ServiceResult(service_id, refusal, None)
+            named = unknown_place(text) or ServiceHub.follow_up_unknown(text)
             if named:
                 refusal = needs_named_place(service_id, country, named)
                 refusal.text = {lang: truncate_words(t, max_chars) for lang, t in refusal.text.items()}

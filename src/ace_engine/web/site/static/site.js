@@ -35,6 +35,7 @@
   // The simulated phone ---------------------------------------------------------------------------------------
   const KIND = {
     answer: "Grounded answer from checked sources",
+    general: "No checked source, so ACE said so and added general knowledge from Gemini, which ACE has not checked",
     emergency: "Safety rail: the national emergency numbers, before anything else",
     scam: "Scam Shield verdict",
     clarify: "No checked guidance matched, so ACE said so",
@@ -68,7 +69,8 @@
     }
     const byCode = Object.fromEntries(data.countries.map((c) => [c.code, c]));
     const langs = data.languages;
-    const state = { country: "", language: "auto", channel: compact ? "sms" : "ussd", path: [], threads: {} };
+    const state = { country: "", language: "auto", channel: compact ? "sms" : "ussd", path: [], threads: {}, replyLanguage: "" };
+    let listening = null;  // the speech recognition running now, declared before anything can stop it
 
     // controls
     const countrySel = el("select", { "aria-label": "Country" }, el("option", { value: "", text: "Choose a country" }),
@@ -92,7 +94,21 @@
     const chat = el("div", { class: "chat", "aria-live": "polite" });
     const chatInput = el("input", { autocomplete: "off", "aria-label": "Message" });
     const chatSend = el("button", { type: "button", text: "Send" });
-    views.chat = el("div", { role: "tabpanel", hidden: true }, chat, el("div", { class: "compose" }, chatInput, chatSend));
+    // Speech input uses the phone's or browser's own recognition: ACE receives only the words, never the audio.
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const NS = "http://www.w3.org/2000/svg";
+    const micIcon = document.createElementNS(NS, "svg");
+    micIcon.setAttribute("viewBox", "0 0 24 24"); micIcon.setAttribute("width", "20"); micIcon.setAttribute("height", "20");
+    micIcon.setAttribute("aria-hidden", "true");
+    for (const d of ["M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z", "M19 11a7 7 0 0 1-14 0M12 18v3"]) {
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d); path.setAttribute("fill", "none"); path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "2"); path.setAttribute("stroke-linecap", "round");
+      micIcon.append(path);
+    }
+    const mic = Recognition ? el("button", { type: "button", class: "mic", "aria-label": "Speak your message", "aria-pressed": "false", title: "Speak" }, micIcon) : null;
+    const hearing = el("p", { class: "hearing", "aria-live": "polite", hidden: true });
+    views.chat = el("div", { role: "tabpanel", hidden: true }, chat, el("div", { class: "compose" }, chatInput, mic, chatSend), hearing);
     const forget = el("button", { type: "button", class: "linkish", text: "Forget this session" });
     const footNote = el("span", { class: "meta", text: "" });
     const phone = el("div", { class: "phone" }, tabs, views.ussd, views.chat, el("div", { class: "phone-foot" }, footNote, forget));
@@ -120,12 +136,13 @@
     if (compact) tabs.style && tabs.classList.add("four");
 
     function setChannel(id) {
+      if (typeof stopListening === "function") stopListening();
       state.channel = id;
       tabButtons.forEach((b, i) => b.setAttribute("aria-selected", String(CHANNELS.filter(([c]) => !compact || c !== "voice")[i][0] === id)));
       views.ussd.hidden = id !== "ussd";
       views.chat.hidden = id === "ussd";
       chat.className = "chat" + (id === "whatsapp" ? " wa" : id === "voice" ? " voice" : "");
-      chatInput.placeholder = id === "voice" ? "Say something, as you would on a call" : "Type a message in any language the country lists";
+      chatInput.placeholder = id === "voice" ? "Say something, as you would on a call" : "Type or speak a message in any language the country lists";
       renderThread();
     }
 
@@ -176,8 +193,8 @@
       const list = tryList(c);
       for (const t of compact ? list.slice(0, 4) : list) {
         triesBox.append(el("button", { type: "button", text: t, onclick: () => {
-          if (state.channel === "ussd") setChannel("sms");
-          chatInput.value = t; sendChat();
+          if (state.channel === "ussd") setChannel(compact ? "sms" : "whatsapp");
+          sendChat({ text: t });
         } }));
       }
     }
@@ -191,10 +208,12 @@
     }
 
     function setCountry(code) {
+      if (typeof stopListening === "function") stopListening();
       state.country = code;
       countrySel.value = code;
       state.path = [];
       state.threads = {};
+      state.replyLanguage = "";  // a new country starts a new conversation, in that country's language
       fillLanguages(); fillTries(); updatePreview(); renderThread();
       const c = byCode[code];
       screen.textContent = c ? "Press Dial to open the ACE menu." : "Choose a country to begin.";
@@ -234,13 +253,18 @@
     // chat channels
     function thread() { return state.threads[state.channel] || (state.threads[state.channel] = []); }
 
-    function bubble(item) {
+    function bubble(item, last) {
       const voice = state.channel === "voice";
+      if (item.who === "typing") {
+        return el("div", { class: "msg ace typing", role: "status", "aria-label": "ACE is answering" }, el("span"), el("span"), el("span"));
+      }
       if (item.who === "me") {
-        return el("div", { class: "msg me", dir: "auto" }, voice ? `You said: ${item.text}` : item.text);
+        const mine = el("div", { class: "msg me", dir: "auto" }, voice ? `You said: ${item.text}` : item.text);
+        if (item.spoken && !voice) mine.append(el("span", { class: "meta", text: "Spoken" }));
+        return mine;
       }
       const r = item.reply;
-      const node = el("div", { class: "msg ace" + (r.emergency ? " emergency" : ""), dir: "auto" });
+      const node = el("div", { class: "msg ace" + (r.emergency ? " emergency" : "") + (r.checked === false ? " general" : ""), dir: "auto" });
       if (state.channel === "sms") {
         node.append(r.segments.join(" "));
         node.append(el("span", { class: "meta", text: `${r.segments.length} SMS segment${r.segments.length === 1 ? "" : "s"}, ${r.encoding}` }));
@@ -249,30 +273,67 @@
       } else if (state.channel === "rcs") {
         node.append(r.text);
         if (r.citations.length) node.append(el("span", { class: "meta", text: "Sources: " + [...new Set(r.citations.map((c) => c.source))].join("; ") }));
-        if (r.chips && r.chips.length) node.append(el("div", { class: "chips" }, r.chips.map((chip) =>
-          el("button", { type: "button", text: chip, onclick: () => { chatInput.value = chip; sendChat(); } }))));
+        const offered = new Set((r.suggestions || []).map((o) => o.label));
+        const commands = (r.chips || []).filter((chip) => !offered.has(chip));
+        if (commands.length) node.append(el("div", { class: "chips" }, commands.map((chip) =>
+          el("button", { type: "button", text: chip, onclick: () => sendChat({ text: chip }) }))));
       } else {
         node.append(r.text);
         const how = r.voice === "say" ? "spoken with a standard voice" : r.voice === "play" ? "spoken with generated audio" : "no voice for this language: keypad menu, and the full answer by SMS";
         node.append(el("span", { class: "meta", text: `Call script, ${how}` }));
       }
+      if (r.checked === false) node.append(el("span", { class: "meta badge", text: "General knowledge from Gemini, not checked by ACE" }));
+      const listen = speakButton(r);
+      if (listen) node.append(listen);
+      const offers = (r.suggestions || []);
+      if (last && offers.length && (state.channel === "whatsapp" || state.channel === "rcs")) {
+        node.append(el("div", { class: "chips next", role: "group", "aria-label": "Suggested next questions" },
+          offers.map((o) => el("button", { type: "button", text: o.label, onclick: () => sendChat({ text: o.text || o.label, service: o.service, label: o.label }) }))));
+      }
       return node;
+    }
+
+    // Read aloud: the device's own voice, where it has one for the reply's language.
+    function voiceFor(code) {
+      if (!("speechSynthesis" in window) || !langs[code]) return null;
+      const want = (langs[code].speech || code).toLowerCase(), base = want.split("-")[0];
+      const voices = window.speechSynthesis.getVoices();
+      return voices.find((v) => v.lang.toLowerCase() === want) || voices.find((v) => v.lang.toLowerCase().split(/[-_]/)[0] === base) || null;
+    }
+    function speak(r) {
+      const v = voiceFor(r.language);
+      if (!v) return false;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(r.text);
+      u.voice = v; u.lang = v.lang;
+      window.speechSynthesis.speak(u);
+      return true;
+    }
+    function speakButton(r) {
+      if (!r.text || !voiceFor(r.language)) return null;
+      return el("button", { type: "button", class: "listen", "aria-label": "Listen: read this reply aloud", text: "Listen", onclick: () => speak(r) });
+    }
+    // Voices load late in some browsers: draw the Listen buttons once, when they arrive, not on every change.
+    if ("speechSynthesis" in window && !window.speechSynthesis.getVoices().length) {
+      window.speechSynthesis.addEventListener("voiceschanged", () => renderThread(), { once: true });
     }
 
     function renderThread() {
       const items = thread();
-      chat.replaceChildren(...(items.length ? items.map(bubble) : [el("p", { class: "empty", text: state.country
-        ? (state.channel === "voice" ? "Type what a caller would say. ACE shows the script the call would speak." : "Send a message, or tap a suggestion.")
+      chat.replaceChildren(...(items.length ? items.map((item, i) => bubble(item, i === items.length - 1)) : [el("p", { class: "empty", text: state.country
+        ? (state.channel === "voice" ? "Say or type what a caller would say. ACE shows the script the call would speak." : "Send a message, speak one, or tap a suggestion.")
         : "Choose a country to begin." })]));
       chat.scrollTop = chat.scrollHeight;
     }
 
     function explain(r) {
       const l = langs[r.language];
+      const general = r.checked === false;
       why.replaceChildren(
-        el("span", { class: "chip" + (r.kind === "emergency" ? " danger" : r.kind === "clarify" ? " stone" : ""), text: r.kind }),
-        el("span", { text: KIND[r.kind] || "" }),
-        l ? el("span", { class: l.preview ? "chip gold" : "chip stone", text: l.preview ? `${l.name}, preview` : l.name }) : null);
+        el("span", { class: "chip" + (r.kind === "emergency" ? " danger" : r.kind === "clarify" ? " stone" : general ? " gold" : ""), text: general ? "general knowledge" : r.kind }),
+        el("span", { text: general ? KIND.general : KIND[r.kind] || "" }),
+        l ? el("span", { class: l.preview ? "chip gold" : "chip stone", text: l.preview ? `${l.name}, preview` : l.name }) : null,
+        r.understood ? el("span", { class: "understood" }, el("b", { text: "Read as a follow-up: " }), r.understood) : null);
       cites.replaceChildren();
       if (!r.citations.length) {
         cites.append(el("p", { class: "muted", text: r.kind === "clarify" ? "No source matched this question." : "This reply has no source to show." }));
@@ -287,24 +348,96 @@
       }
     }
 
-    async function sendChat() {
-      const text = chatInput.value.trim();
-      if (!text || !ready()) return;
+    async function sendChat(opts) {
+      opts = opts && opts.target ? {} : (opts || {});
+      const text = (opts.text !== undefined ? opts.text : chatInput.value).trim();
+      if ((!text && !opts.service) || !ready()) return;
       chatInput.value = "";
       const t = thread();
-      t.push({ who: "me", text });
+      t.push({ who: "me", text: opts.label || text, spoken: !!opts.spoken });
       renderThread();
+      const body = { country: state.country, language: state.language, channel: state.channel, text };
+      if (opts.service) body.service = opts.service;
+      if (opts.label) body.tapped = true;   // counted, never the words: how often a suggestion is what people wanted
+      if (opts.spoken) body.spoken = true;
+      const typing = { who: "typing" };
+      t.push(typing);
+      renderThread();
+      const channel = state.channel, country = state.country;
+      let r = null;
       try {
-        const r = await post("/try/message", { country: state.country, language: state.language, channel: state.channel, text });
-        t.push({ who: "ace", reply: r });
+        r = await post("/try/message", body);
+        t.splice(t.indexOf(typing), 1, { who: "ace", reply: r });
+        state.replyLanguage = r.language || state.replyLanguage;
         explain(r);
+        if (opts.spoken && channel === "voice") speak(r);  // a call answers out loud
       } catch (e) {
-        t.push({ who: "ace", reply: { text: e.message, segments: [e.message], encoding: "", messages: [e.message], citations: [], chips: [], voice: "none" } });
+        t.splice(t.indexOf(typing), 1, { who: "ace", reply: { text: e.message, segments: [e.message], encoding: "", messages: [e.message], citations: [], chips: [], suggestions: [], voice: "none" } });
       }
       renderThread();
+      // The answer is on screen; the next questions, read from what the person wants, arrive a moment later.
+      if (r && r.kind === "answer" && (channel === "whatsapp" || channel === "rcs")) {
+        try {
+          const s = await post("/try/suggest", { country, channel });
+          if (s.suggestions && s.suggestions.length && state.channel === channel && t[t.length - 1] && t[t.length - 1].reply === r) {
+            r.suggestions = s.suggestions;
+            renderThread();
+          }
+        } catch (e) { /* the service suggestions already shown stay */ }
+      }
     }
-    chatSend.addEventListener("click", sendChat);
+    chatSend.addEventListener("click", () => sendChat());
     chatInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+
+    // Speech input -----------------------------------------------------------------------------------------------
+    function speechLang() {
+      const c = byCode[state.country];
+      const code = state.language !== "auto" ? state.language : state.replyLanguage || (c && c.languages[0]) || "en";
+      return { code, locale: (langs[code] && langs[code].speech) || code };
+    }
+    function stopListening() {
+      if (listening) { try { listening.stop(); } catch (e) { /* already stopped */ } }
+    }
+    function hear(text, cls) {
+      hearing.hidden = !text;
+      hearing.className = "hearing" + (cls ? " " + cls : "");
+      hearing.textContent = text || "";
+    }
+    if (mic) mic.addEventListener("click", () => {
+      if (listening) { stopListening(); return; }
+      if (!ready()) return;
+      const { code, locale } = speechLang();
+      const rec = new Recognition();
+      rec.lang = locale; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+      let finalText = "";
+      listening = rec;
+      mic.setAttribute("aria-pressed", "true"); mic.classList.add("on");
+      hear(`Listening in ${langs[code] ? langs[code].name : code}. Speak, then pause.`);
+      rec.onresult = (e) => {
+        let interim = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
+        }
+        chatInput.value = (finalText + interim).trim();
+      };
+      rec.onerror = (e) => {
+        const name = langs[code] ? langs[code].name : code;
+        const why = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is blocked for this site. Allow it in your browser, or use your keyboard's microphone."
+          : e.error === "language-not-supported" ? `This browser cannot hear ${name} yet. Type instead, or use your keyboard's microphone.`
+          : e.error === "no-speech" ? "Nothing was heard. Tap the microphone and try again."
+          : e.error === "network" ? "Speech input needs a connection. Type instead."
+          : e.error === "aborted" ? "" : "Speech input stopped. Type instead, or try again.";
+        hear(why, why ? "warn" : "");
+      };
+      rec.onend = () => {
+        listening = null;
+        mic.setAttribute("aria-pressed", "false"); mic.classList.remove("on");
+        const words = (finalText || "").trim();
+        if (words) { hear(""); sendChat({ text: words, spoken: true }); }
+        else if (!hearing.classList.contains("warn")) hear("");
+      };
+      try { rec.start(); } catch (e) { listening = null; mic.setAttribute("aria-pressed", "false"); mic.classList.remove("on"); hear("Speech input could not start. Type instead.", "warn"); }
+    });
 
     forget.addEventListener("click", async () => {
       if (!state.country) return;
@@ -394,7 +527,7 @@
       el("div", { class: "card" }, el("h3", { text: "Snapshot set" }), el("p", { class: "mono", text: set.set || "bundled" }),
         el("p", { class: "muted", text: set.error ? `Kept the last good set: ${set.error}` : set.checked_at ? `Checked ${set.checked_at}` : "Bundled with this release" })),
       el("div", { class: "card" }, el("h3", { text: "Answers" }), el("p", { text: `${s.packs} knowledge packs, ${s.facts} facts` }),
-        el("p", { class: "muted", text: s.model ? `A model may rephrase cited facts: ${s.model}` : "Answers by extraction only: no model" }))));
+        el("p", { class: "muted", text: s.model ? `${s.model} phrases cited facts, reads follow-ups and suggests next questions` + (s.general_answers ? "; where ACE has no source it adds general knowledge, marked not checked by ACE" : "; general knowledge is switched off") : "Answers by extraction only: no model" }))));
     const datasets = [...new Set(s.datasets.map((d) => d.dataset))].sort();
     const LABEL = { facilities: "Health facilities", places: "Places and boundaries", prices: "Market prices",
       warnings: "Official warnings", weather: "Weather forecasts", facilities_registry: "National facility registries" };

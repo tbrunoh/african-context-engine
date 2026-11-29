@@ -9,7 +9,7 @@ ACE is an open source safety and decision layer for people on any phone in Afric
 ## Never break these rules
 
 1. **Safety first.** The safety rail in `src/ace_engine/safety.py` runs before anything else. It never needs a model or the network. Nothing may run before it or weaken it.
-2. **No answer without a citation.** Every answer cites a fact from a context pack or, from V2 on, a dated snapshot from a registered connector. Fixed system messages are the only exception.
+2. **No checked answer without a citation.** Every checked answer cites a fact from a context pack or, from V2 on, a dated snapshot from a registered connector. Fixed system messages are the only other replies without one. From 2.5, where a person's question has no source, a model may add general knowledge only as [docs/conversation.md](docs/conversation.md) sets out: after ACE's own sentence that it has no checked guidance, cited as the model and marked not checked by ACE, on SMS, WhatsApp, RCS and apps only, in English, French and Portuguese only, whose number, money, medicine and dose words ACE blocks; another language joins only with such a list and a fluent review of it. The model is told never to give a number to call, a code, a link, a forecast, a warning, a price or a dose, and ACE drops any general answer or suggestion that holds a character with a numeric value, a letter outside the Latin script, a number word, a link, a code, a money word or a price, a dose or rate word, a common medicine name or the word emergency (docs/conversation.md has the full list, which is not complete and only grows). Never loosen that filter to keep an answer: a dropped answer costs nothing, a number to call from a model could cost a life.
 3. **Only connectors touch the network (V2).** Services read snapshots only. Connectors fetch on a schedule and write dated snapshots.
 4. **Chances, not certainties.** Forecasts are stated as chances in plain words, never as certainties.
 5. **Refer, do not prescribe.** Never give doses, pesticide rates or diagnoses beyond a signed national pack. Refer the person to a helpline, an extension officer or a health worker instead.
@@ -28,6 +28,7 @@ ACE is an open source safety and decision layer for people on any phone in Afric
 | Path | What it holds |
 | --- | --- |
 | `src/ace_engine/engine.py` | The pipeline: country, safety rail, commands, the unread language check, Scam Shield, retrieval, composition |
+| `src/ace_engine/conversation.py` | The conversation layer: reading a follow-up, general knowledge where ACE has no source, and suggested next questions, each inside the limits in docs/conversation.md |
 | `src/ace_engine/safety.py`, `scam.py` | The safety rail and Scam Shield |
 | `src/ace_engine/countries.py` | The 34 countries, their dialling codes and languages |
 | `src/ace_engine/i18n.py`, `locales/`, `encoding.py` | Added languages, one file each; GSM-7 and UCS-2 budgets |

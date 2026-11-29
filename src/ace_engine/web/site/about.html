@@ -23,17 +23,18 @@
     <h3>What the phone on this site keeps</h3>
     <ul>
       <li>It never asks for a phone number. Your browser gets a random session key in a cookie, used only by the phone, for 24 hours.</li>
-      <li>Against that key ACE keeps your language, the last place you named, the last question you asked and, while a service waits for a place, the question behind it, so a two step question works. Each expires 24 hours after your last message and is deleted within a day after that.</li>
-      <li>There is no conversation history. Send FORGET, or use the link under the phone, to delete everything at once.</li>
+      <li>Against that key ACE keeps your language, the last place and service you asked about, your last question (so MORE can add to it), the question behind one ACE is still waiting on, the suggestions read for the last answer, and the last two exchanges of questions and answers, each cut to 280 characters, so a follow-up such as what about tomorrow? continues the conversation. Commands and scam checks are not kept as exchanges. An emergency message is never kept: it clears the exchanges instead. Everything expires 24 hours after your last message and is deleted within a day after that.</li>
+      <li>Send FORGET, or use the link under the phone, to delete everything at once.</li>
       <li>When a message reaches the safety rail, ACE counts it by kind of emergency, country and channel. It keeps no words and no session key with the count.</li>
       <li>Calls to the API and MCP keep nothing at all.</li>
     </ul>
     <h3>Logs and where data is held</h3>
     <ul>
-      <li>ACE's application logs record the path, status, time taken, country, channel and kind of answer, never message text.</li>
+      <li>ACE's application logs record the path, status, time taken, country, channel, language and kind of answer, and whether the answer was checked, read as a follow-up, asked by tapping a suggestion or spoken, never message text.</li>
       <li>Google Cloud's request logs hold the address a request came from and the page asked for, for 30 days, to keep the service working and to stop abuse.</li>
       <li>Sessions, counts and logs are held in Google Cloud's Johannesburg region (africa-south1).</li>
-      <li>When the language model is on, the question and the facts ACE retrieved are sent to Google's Gemini API to rephrase the answer, under Google's terms for paid API use, and may be processed outside Africa. USSD and voice never use the model, and no message that reaches the safety rail is ever sent to it.</li>
+      <li>When the language model is on, ACE sends Google's Gemini API the question and the facts it retrieved, to phrase the answer; the question and the last two exchanges, to read a follow-up or, in English, French and Portuguese when ACE has no source, to add general knowledge and check for danger at once; each message, alone and in any language, to check for danger before ACE answers from its own sources (a one word message when no service answered it); and the country and the reply's language with any of these; and the question and ACE's answer, to suggest next questions in those three languages. This is under Google's terms for paid API use and may be processed outside Africa. USSD and voice never use the model, and no message the safety rail answers from the person's own words is ever sent to it. If the model reads danger in a message, ACE shows its own emergency numbers, never the model's words.</li>
+      <li>Speaking a message uses your phone's or browser's own speech recognition. ACE receives only the words. Your browser may send the audio to its maker, for example Google in Chrome, under that company's terms.</li>
     </ul>
     <h3>Your choices</h3>
     <p>You can delete your session at any time, and you can use the API or run your own copy of ACE instead. ACE is not designed for children; if you are under 18, ask an adult before using it.</p>

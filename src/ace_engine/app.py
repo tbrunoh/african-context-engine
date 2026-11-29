@@ -13,11 +13,18 @@ create_app() reads these settings, and refuses to start in production with anyth
                               ACE_SNAPSHOT_INTERVAL seconds (default 300). Without it, the bundled snapshots serve
     ACE_TIPS=off              switch TIP off
     ACE_LLM_BASE_URL, ACE_LLM_MODEL, ACE_LLM_API_KEY, ACE_LLM_REASONING_EFFORT, ACE_LLM_TIMEOUT
-                              a language model that may only rephrase cited facts; never used for USSD or voice
+                              a language model that rephrases cited facts, reads follow-ups, suggests next
+                              questions and, where ACE has no source, adds general knowledge labelled as not checked
+                              by ACE (SMS, WhatsApp, RCS and app only); never used for USSD or voice
     ACE_LLM_DISABLED=1        switch the model off without removing its settings (the spend guard sets this)
     ACE_LLM_HELD=1            the model check found no model that passes: the model stays off until one does
     ACE_HTTPS_HOST            the public host name: a request the load balancer marks as plain HTTP is redirected to
                               https://<host> with the same path and no port
+    ACE_GENERAL_ANSWERS=off   with the model on, never add general knowledge when ACE has no source; follow-ups
+                              and suggestions still use the model
+    ACE_LLM_TALK_TIMEOUT      seconds the model may take to read a follow-up, answer or suggest (default 6)
+    ACE_LLM_TALK_BUDGET       seconds all such calls for one message may take together (default 9)
+    ACE_WHATSAPP_GENERAL_ANSWERS  on to allow general answers on a real WhatsApp line (default off, docs/channels.md)
     ACE_PAUSED=1              answer every page with a short notice that the demo is paused (the spend guard sets this)
     AT_USERNAME, AT_API_KEY   send SMS through Africa's Talking (needs ACE_WEBHOOK_SECRET in production)
     WHATSAPP_TOKEN            send WhatsApp replies (needs WHATSAPP_APP_SECRET in production)
@@ -77,14 +84,23 @@ def composer_from_env(env: Mapping[str, str], usage: Any = None) -> Any:
                                         env.get("ACE_LLM_REASONING_EFFORT") or None)
     if usage is not None:
         provider.on_usage = usage.record
-    return GroundedGenerator(provider, timeout_s=float(env.get("ACE_LLM_TIMEOUT") or 2.0))
+    generator = GroundedGenerator(provider, timeout_s=float(env.get("ACE_LLM_TIMEOUT") or 2.0))
+    # Reading a follow-up, a general knowledge answer and suggestions may take longer than rephrasing cited facts
+    generator.talk_timeout_s = float(env.get("ACE_LLM_TALK_TIMEOUT") or 6.0)
+    # ...and all of them together in one message share this budget, so a webhook never waits on three in a row
+    generator.talk_budget_s = float(env.get("ACE_LLM_TALK_BUDGET") or 9.0)
+    return generator
 
 
 def build_engine(env: Mapping[str, str] | None = None, packs: list[Path] | None = None) -> Engine:
     env = os.environ if env is None else env
     from .cli import _pack_roots
 
-    kwargs: dict[str, Any] = {"config": EngineConfig(tips=not (_off(env, "ACE_TIPS") or _on(env, "ACE_PUBLIC")))}
+    kwargs: dict[str, Any] = {"config": EngineConfig(tips=not (_off(env, "ACE_TIPS") or _on(env, "ACE_PUBLIC")),
+                                                     # on with a model unless switched off (docs/conversation.md)
+                                                     general_answers=not _off(env, "ACE_GENERAL_ANSWERS"),
+                                                     # off on a real WhatsApp line unless chosen (docs/channels.md)
+                                                     general_answers_whatsapp=_on(env, "ACE_WHATSAPP_GENERAL_ANSWERS"))}
     store = env.get("ACE_PROFILE_STORE", "memory").lower()
     counting = env.get("ACE_HANDOFFS", "").lower() == "count"
     client = None

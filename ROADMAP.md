@@ -22,6 +22,21 @@
 
 The design is published in [docs/v2](docs/v2/README.md). Every service covers every country by default and names the gap wherever open data does not exist.
 
+### 2.5 preview (2.5.0b1, 29 November 2026): one conversation
+
+- [x] Follow-ups by rule on every channel: another place, a place that is part of several names offered as choices, a place ACE does not know asked about, the same place tomorrow, another food, another service for the same place
+- [x] The conversation keeps its language until the person switches, and a first English question from a Swahili speaking country is answered in English
+- [x] With a model, on SMS, WhatsApp, RCS and apps: in the 16 ACE languages Gemini is documented to understand, loose follow-ups read into a standalone question answered from sources; in every language, a check for danger the rail missed
+- [x] General knowledge where ACE has no source, in English, French and Portuguese, opened by ACE's own no checked guidance sentence, marked not checked by ACE, and dropped when it holds a figure, a number word, money, a common medicine or a link (the word lists are not complete, so the narrow scope and the label do the rest)
+- [x] Suggested next questions read from the person's intent on WhatsApp and RCS in English, French and Portuguese, and two services for the same place otherwise
+- [ ] Rebuild the safety rail against a fresh held-out set in every language, written by people who never saw the rules: on the 2.5 auditors' sentences the 2.4.2 rail raises false alarms on many idioms and misses most threats it was not written for, and every phrase added during the 2.5 audits caught more threats only by firing on new idioms. Candidates from the audits: threats to kill from a person in English, French and Portuguese, a person who will not wake or is not moving, a missing child, stroke signs, a swallowed battery or acid, a child being married off
+- [ ] General answers and suggestions in more languages, each once ACE blocks all of its number, money, medicine and dose words and a fluent speaker has reviewed the list (Swahili, Arabic and Hausa first)
+- [ ] Off topic answers found by the 2.5 audits that predate it: a child nutrition question in Swahili, check-ups for a pregnant daughter and reporting child labour each draw an unrelated fact
+- [x] Speech input on the phone through the phone's own recognition, with read aloud where the device has a voice
+- [ ] A speech benchmark on WAXAL: how well Google speech recognition hears each ACE language it covers, before ACE takes voice notes on a real line
+- [ ] The nine languages with no Google speech recognition (Nigerian Pidgin, Bemba, Kirundi, Akan, Ewe, Dyula, Mooré, Pular, Tigrinya): evaluate speech models fine-tuned on WAXAL where one exists (WAXAL-NET lists a Whisper model for Akan, whose licence is still to be confirmed), with fluent speaker review before any goes live
+- [ ] Learned relationships between places (shared weather, soil and markets, such as Trans Nzoia and Uasin Gishu), trained on ACE's own data and cited as ACE's inference, after careful mapping and evaluation
+
 ### 2.4 preview (2.4.0b1 to 2.4.2, 27 November 2026): ACE as a public product
 
 - [x] The site at ace.korext.com: a phone for USSD, SMS, voice, WhatsApp and RCS, coverage, developers, status and about pages

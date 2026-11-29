@@ -90,6 +90,16 @@ def main() -> int:
     screen = json.loads(body).get("screen", "") if code == 200 else ""
     check(code == 200 and screen.startswith("ACE") and "1 " in screen, "USSD main menu")
 
+    # A new instance must serve the published snapshot set, never the data bundled in the image (2.4.0b2 served the
+    # bundled set until the published one loaded). With that proven, an honest stale reply about an upstream warning
+    # feed that is out of date (the live site gives the same) is not the deployment's fault and does not block it.
+    status = json.loads(request(base, "/v1/status", headers)[2] or b"{}")
+    published = status.get("snapshot_set")
+    serves_published = bool(published) and str(published.get("set", "")).startswith("releases/") \
+        and not published.get("error")
+    if published is not None:
+        check(serves_published, f"serves the published snapshot set {published.get('set') if published else None}")
+
     calls = {"rain_this_week": {"place": "Embu"}, "official_warnings": {"place": "Embu"},
              "nearest_facility": {"place": "Kisumu"}, "market_prices": {"place": "Embu", "food": "maize"},
              "pregnancy_companion": {"weeks": 20}, "pest_check": {"text": "maize leaves with holes and sawdust"}}
@@ -98,7 +108,9 @@ def main() -> int:
         result = json.loads(body) if code == 200 else {}
         # Services whose data is bundled or refreshed by the deployment must answer; prices may be stale, and there may
         # be no warning in force. A gap here means the deployment lost its pack facts or its snapshots.
-        allowed = {"market_prices": ("answer", "stale"), "official_warnings": ("answer", "no_match")}.get(sid, ("answer",))
+        allowed = {"market_prices": ("answer", "stale"),
+                   "official_warnings": ("answer", "no_match", "stale") if serves_published else ("answer", "no_match"),
+                   }.get(sid, ("answer",))
         check(result.get("outcome") in allowed, f"service {sid}: {result.get('outcome')}")
 
     mcp_headers = {**headers, "Accept": "application/json, text/event-stream"}

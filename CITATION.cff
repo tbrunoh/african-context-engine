@@ -46,6 +46,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24648395
     description: Version 2.5.0b1, one conversation
+  - type: doi
+    value: 10.5281/zenodo.24660813
+    description: Version 2.5.0b2, answering the question asked
 # The code licence. Packs, language profiles and snapshots carry their own licences: see NOTICE and DATA_LICENSE.md.
 license: Apache-2.0
 version: 2.5.0b2

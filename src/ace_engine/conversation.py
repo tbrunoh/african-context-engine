@@ -11,7 +11,7 @@ boundary:
   The answer opens with ACE's own sentence that it has no checked guidance, so no one mistakes it for a checked
   answer, and is dropped if it holds a figure, a number word, money, a common medicine, a dose or a link (the lists
   are not complete).
-* In every language, on chat, it checks each message once for danger the rail missed, naming only a kind, and ACE
+* In every language, on chat, it checks messages for danger the rail missed, naming only a kind, and ACE
   then gives its own checked numbers.
 * In English, French and Portuguese, it suggests the next two or three questions a person is likely to ask, from
   what they asked and what ACE said. In other languages ACE suggests its own services for the same place.
@@ -88,7 +88,23 @@ _DOSE = re.compile(
     r"(?:(?:at|in|the|le|la|à|de|du)\s+){0,2}(?:night|evening|soir|noite|tarde)|bouchons?|capfuls?|tampas?|"
     r"(?:une|deux|trois) fois par jour|fois par jour|(?:uma|duas|três) vez(?:es)? (?:por|ao|a cada) dia|"
     r"vezes (?:por|ao) dia|kila siku mara|mara (?:moja|mbili|tatu) kwa siku)(?![\w])", re.I)
-_CODE = re.compile(r"[*#]")
+_CODE = re.compile(r"[*#]|(?<![\w])(?:asterisk|astérisque|asterisco|star hash|hash key|dièse|cardinal)(?![\w])", re.I)
+# Taking or giving a count of something with a time: Take one each night, Prenez-en une avant de dormir, Tome uma ao
+# deitar, Give her one each morning. Any such sentence is a dose, whatever the medicine is called.
+_TAKE_SOME = re.compile(
+    r"(?<![\w])(?:take|give|swallow|put|chew|apply|insert|use|prenez|prends|donnez|donne|avalez|mettez|appliquez|"
+    r"tome|toma|tomar|dê|dar|engula|ponha|aplique|meza|kunywa|nywa|mpe|wape)(?:-en|-lui|-la|-le|-lhe|-a|-o)?"
+    r"(?:\s+(?:her|him|them|the child|the baby|lui|leur|à l'enfant|ao bebé|à criança))?"
+    r"\s+(?:one|une|un|uma|um|it|them|some|a few|another|quelques|algumas|alguns|outra|outro|une autre|moja)(?![\w])",
+    re.I)
+_WHEN_TAKEN = re.compile(
+    r"(?<![\w])(?:each|every|before|after|at bedtime|before bed|with (?:each )?meals?|with food|after food|now and|"
+    r"later|chaque|avant|après|au coucher|le soir|le matin|à chaque|cada|antes|depois|ao deitar|à noite|de manhã|"
+    r"às refeições|agora|mais tarde|plus tard|maintenant|sasa|baadaye|kabla|baada|kila|usiku|asubuhi|drops?|"
+    r"gouttes?|gotas?|matone)(?![\w])", re.I)
+# a count of something with a time and nothing else: Une au coucher, One each night, Uma ao deitar
+_ON_THE_CLOCK = re.compile(r"^\W*(?:one|une|un|uma|um)\s+(?:each|every|at|au|à|ao|before|avant|antes|chaque|cada)\b",
+                           re.I)
 _HIV_MEDICINE = re.compile(r"(?<![\w])(?:PrEP|PEP|ARVs?|TDF|DTG)(?![\w])")
 # An instruction to take or apply a named product: Take Fansidar, Give the child Imodium, Spray Duduban on the maize.
 # A capitalised word just after such a verb is a brand or a medicine, which ACE never names from a model.
@@ -213,7 +229,12 @@ _MEDICINE = re.compile(
     r"corticoid\w*|corticost\w*|cortison\w*|antalg\w*|\w+algique|\w+algésico|antit[eé]rmic\w*|antipir[eé]tic\w*|"
     r"morphin\w*|morfin\w*|diureti\w*|diuréti\w*|advil|nurofen|benadryl|mucinex|cytotec|\w+pramide|karate|"
     r"\w*oxychlorid\w*|oxicloreto|pyrethroid\w*|piretroid\w*|neonicotin\w*|cetamol\w*|amox\w*|"
-    r"(?:take|taking|start|on|use|get|tome|tomar|prenez|prendre)\s+(?:prep|pep)|(?:prep|pep)\s+(?:pills?|tablets?))"
+    r"(?:take|taking|start|on|use|get|tome|tomar|prenez|prendre)\s+(?:prep|pep)|(?:prep|pep)\s+(?:pills?|tablets?)|"
+    r"antidouleurs?|anti-douleurs?|somnif\w*|calmants?|calmantes?|tranquilli[sz]\w*|tranquiliz\w*|sleeping pills?|"
+    r"sleeping tablets?|valium|rohypnol|diclof\w*|ampiclox|\w+phenicol\w*|mifeprist\w*|\w+azepam|\w+barbital|"
+    r"\w+azepine|prometh\w*|\w+atadine|ketamin\w*|novalgin\w*|spasfon|castor oil|huile de ricin|óleo de rícino|"
+    r"take iron|iron pills?|bleach|javel|lixívia|lixivia|paraffin on|petrol on|kerosene on|dawa ya|vidonge|"
+    r"\w*codein\w*|\w*morfin\w*)"
     r"(?![\w])", re.I)
 # A rate or an amount to apply: per bag, par sac, por saco
 _RATE = re.compile(r"(?<![\w])(?:per|par|por|kwa kila)\s+(?:bag|sack|plot|plant|hole|tree|acre|row|pump|stem|debe|sac|"
@@ -286,7 +307,8 @@ def _unsafe_reading(text: str, latin_only: bool) -> str | None:
     if _MONEY.search(text) or _PRICED.search(text) or _SLANG_MONEY.search(text):
         return "price"
     if (_DOSE.search(text) or _MEDICINE.search(text) or _RATE.search(text) or _TAKE_NAMED.search(text)
-            or _HIV_MEDICINE.search(text)):
+            or _HIV_MEDICINE.search(text) or (_TAKE_SOME.search(text) and _WHEN_TAKEN.search(text))
+            or _ON_THE_CLOCK.search(text)):
         return "dose"
     if (_SPELLED.search(text) or _NUMBER_WORDS.search(text) or _FOREIGN_RUN.search(text) or _ROMAN.search(text)
             or _TRIPLE.search(text) or any(_NUMBER_TOKEN.match(w) for w in re.findall(r"[^\W\d_]+", text))):
@@ -472,11 +494,14 @@ def emergency_kind(raw: object) -> str | None:
     The child is not breathing. EMERGENCY MEDICAL stays a sign."""
     if not isinstance(raw, str):
         return None
+    raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw)  # a reply in a code fence
     if raw.strip().startswith("{"):  # {"emergency": true, "kind": "VIOLENCE"}
         try:
             data = json.loads(raw)
         except ValueError:
             data = None
+        if isinstance(data, dict) and isinstance(data.get("answer") or data.get("reply"), str):
+            return emergency_kind(data.get("answer") or data.get("reply"))  # {"answer": "EMERGENCY MEDICAL"}
         if isinstance(data, dict):
             flag = next((v for k, v in data.items() if str(k).casefold() in ("emergency", "danger", "urgent")), None)
             if flag is not True and str(flag).casefold() not in ("yes", "true"):
@@ -553,6 +578,18 @@ def emergency_kind(raw: object) -> str | None:
         return "unknown" if marked else None
     near = {_KIND_WORDS[w] for w in " ".join(after).replace("self harm", "self_harm").split() if w in _KIND_WORDS}
     return near.pop() if len(near) == 1 else "unknown"
+
+
+_MEDICINE_QUESTION = re.compile(
+    r"(?<![\w])(?:tablets?|pills?|medicines?|medication|drugs?|syrup|drops|dose|dosage|capsules?|injection|"
+    r"comprimés?|cachets?|médicaments?|sirop|gouttes|gélules?|comprimidos?|remédios?|medicamentos?|xarope|gotas|"
+    r"cápsulas?|dawa|vidonge|kidonge|sindano|matone)(?![\w])", re.I)
+
+
+def asks_about_medicine(text: str) -> bool:
+    """True when a question is about a medicine (how to take my tablets, comment prendre les comprimés, como tomar o
+    remédio, dawa): ACE gives no general answer to it, since a model's answer would be a dose in other words."""
+    return bool(_MEDICINE_QUESTION.search(text) or _MEDICINE.search(text))
 
 
 def is_emergency(raw: str) -> bool:

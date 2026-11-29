@@ -88,31 +88,38 @@ _BABY = frozenset({"baby", "my baby", "mtoto mchanga", "bebe"})  # in pregnancy,
 _WOMB = ("womb", "in my belly", "tumboni", "kicking", "kicks", "dans le ventre", "na barriga")
 
 
-_NOT_NOW = frozenset({
-    # a negation: no bleeding, she is not bleeding, hakuna damu, pas de saignement, sem sangramento
-    "no", "not", "never", "none", "without", "hakuna", "sina", "hana", "pas", "aucun", "aucune", "sans", "não",
-    "nao", "sem", "nenhum", "nenhuma", "nunca",
-    # another body part, animal or person: bleeding gums?, nose bleeding?, my cow is bleeding, what about my sister
-    "gums", "gum", "nose", "mouth", "tooth", "teeth", "finger", "hand", "leg", "arm", "knee", "ear", "eye", "wound",
-    "fizi", "pua", "mdomo", "jino", "meno", "kidole", "mkono", "mguu", "jeraha", "gencives", "nez", "bouche", "dent",
-    "dents", "doigt", "jambe", "bras", "plaie", "gengivas", "nariz", "boca", "dente", "dentes", "dedo", "perna",
-    "braço", "ferida", "cow", "goat", "dog", "cat", "chicken", "animal", "sheep", "ng'ombe", "ngombe", "mbuzi",
-    "mbwa", "paka", "kuku", "vache", "chèvre", "chien", "vaca", "cabra", "cão", "sister", "brother", "father",
-    "friend", "neighbour", "neighbor", "son", "daughter", "dada", "kaka", "rafiki", "jirani", "sœur", "frère",
-    "père", "ami", "amie", "voisin", "voisine", "irmã", "irmão", "pai", "amigo", "amiga", "vizinho", "vizinha"})
-# the past: I had bleeding last year, she had fits as a child (last night and this morning stay the present)
-_LONG_AGO = ("last year", "last month", "years ago", "months ago", "as a child", "when she was", "when i was",
-             "mwaka jana", "zamani", "miaka", "l'année dernière", "l'an dernier", "il y a des années", "enfant",
-             "ano passado", "há anos", "em criança", "quando era")
+_SIGN_WORDS = (r"bleed\w*|blood|haemorrhag\w*|hemorrhag\w*|fits?|seizures?|convulsions?|damu|degedege|saign\w*|sang|"
+               r"hémorrag\w*|sangr\w*|sangue|hemorrag\w*|convuls\w*")
+# a negation that governs a sign: no bleeding, not bleeding, hakuna damu, pas de saignement, sem sangramento
+_DENIED = re.compile(r"(?<![\w])(?:no|not|without|hakuna|sina|hana|pas\s+de|pas\s+d'|aucun\w*|sans|sem|nenhum\w*|"
+                     r"não|nao)\s+(?:\w+\s+)?(?:" + _SIGN_WORDS + r")(?![\w])", re.I)
+# a sign that is about a body part, an animal or another person: bleeding gums, nose bleeding, my cow is bleeding
+_ELSEWHERE = (r"gums?|nose|mouth|tooth|teeth|finger|hand|leg|arm|knee|ear|eye|wound|fizi|pua|mdomo|jino|meno|kidole|"
+              r"gencives?|nez|bouche|dents?|doigt|gengivas?|nariz|boca|dentes?|dedo")
+_ABOUT_ELSEWHERE = re.compile(
+    r"(?<![\w])(?:" + _ELSEWHERE + r")(?:\W+\w+){0,3}?\W+(?:" + _SIGN_WORDS + r")(?![\w])"
+    r"|(?<![\w])(?:" + _SIGN_WORDS + r")(?:\W+\w+){0,3}?\W+(?:" + _ELSEWHERE + r")(?![\w])"
+    r"|(?<![\w])(?:my|his|her|our|the|a|mon|ma|mes|sa|son|minha|meu|a minha|o meu|wangu|yangu|wetu)\s+(?:cow|goat|dog|"
+    r"cat|chicken|sheep|animal|sister|brother|father|mother|husband|friend|neighbou?r|son|daughter|vache|chèvre|"
+    r"chien|sœur|frère|père|mère|mari|ami|amie|voisin\w*|vaca|cabra|cão|irmã|irmão|pai|mãe|marido|amig[oa]|"
+    r"vizinh[oa]|ng'?ombe|mbuzi|mbwa|paka|kuku|dada|kaka|mume|rafiki|jirani)\W+(?:\w+\W+){0,3}?(?:"
+    + _SIGN_WORDS + r"|is bleeding|has fits)(?![\w])", re.I)
+# a sign named as a test or a measure, or long in the past: blood pressure, prise de sang, I had bleeding last year
+_NOT_A_SIGN_NOW = ("blood pressure", "blood test", "blood sugar", "blood group", "shinikizo la damu", "kipimo cha damu",
+                   "pime damu", "kupima damu", "vipimo vya damu", "tension", "prise de sang", "analyse de sang",
+                   "analyses de sang", "groupe sanguin", "exame de sangue", "análise ao sangue", "análises ao sangue",
+                   "análise de sangue", "tensão arterial", "pressão arterial", "last year", "last month", "years ago",
+                   "months ago", "as a child", "when she was", "when i was", "mwaka jana", "zamani", "l'année dernière",
+                   "l'an dernier", "il y a des années", "ano passado", "há anos", "em criança", "quando era")
 
 
 def _not_her_sign_now(text: str) -> bool:
-    """True when a short follow-up denies a sign, puts it long in the past or speaks of someone or something else,
-    so it is not read with a pregnancy question before it: no bleeding, I had bleeding last year, my cow is
-    bleeding. A follow-up about her, now (bleeding now?, damu inatoka, she started bleeding last night), still is."""
-    words = {w.casefold().strip("'") for w in re.findall(r"[^\W\d_][\w']*", text)}
+    """True when a message denies a sign, names it as a test or a measure, puts it long in the past or says it is
+    about a body part, an animal or another person, so it is not read with a pregnancy question beside it: no
+    bleeding, blood pressure?, I had bleeding last year, bleeding gums, my cow is bleeding. A sign about her, now,
+    still is: bleeding now?, the baby is not moving, never had this much bleeding, damu inatoka, sina nguvu."""
     low = " ".join(text.casefold().split())
-    return bool(_NOT_NOW & words) or any(p in low for p in _LONG_AGO)
+    return bool(_DENIED.search(low) or _ABOUT_ELSEWHERE.search(low)) or any(p in low for p in _NOT_A_SIGN_NOW)
 
 
 def _about_a_child(text: str) -> bool:
@@ -295,11 +302,11 @@ class Engine:
                  or self._answer(text, lang, profile, message, budget, country,
                                  compose_s=deadline - time.monotonic()))
         guessed = any(a.get("type") == "guessed_place" for a in reply.actions)
-        if len(tokens(text)) == 1 and (self._generic_clarify(reply) or (reply.kind is ReplyKind.ANSWER
-                                                                        and not reply.actions)):
-            # a one word message no service, place or command took (Fogo!, Sumu, Wananiua) is read for danger before a
-            # pack's answer or a follow-up reading stands, since one word can share a fact's word or be read as a
-            # follow-up to an ACE question
+        if len(tokens(text)) == 1 and reply.kind is not ReplyKind.EMERGENCY and (
+                reply.kind is ReplyKind.CLARIFY or guessed or (reply.kind is ReplyKind.ANSWER and not reply.actions)):
+            # a one word message no service answered (Fogo!, Sumu, Wananiua, or Nitajiua taken for a place ACE does
+            # not know after a weather question) is read for danger before a pack's answer, a question for the place or
+            # a follow-up reading stands, since one word can share a fact's word or be read as a follow-up
             reply = self._danger_call(text, lang, profile, message, country, deadline) or reply
         urgent = next((a.get("line") for a in reply.actions if a.get("type") == "urgent_numbers"), None)
         if (self._generic_clarify(reply) or guessed) and self._converses(message) and self._talks(message,
@@ -382,6 +389,10 @@ class Engine:
         if not profile.context or len(tokens(text)) > 10 or _not_her_sign_now(text):
             return None
         last_user = next((t for r, t in reversed(profile.context) if r == "user"), "")
+        if last_user and not re.search(_SIGN_WORDS, text, re.I) and _not_her_sign_now(last_user):
+            # the sign came from the last message, and that message was about something else: my cow is bleeding,
+            # then I am pregnant, can I drink milk?
+            return None
         context = SAFETY_CONTEXT.get(profile.pending_service or profile.last_service or "", "")
         wider = " ".join(p for p in (context, last_user, text) if p)
         if wider == text or self.safety.check(wider).queue != "maternal":
@@ -491,7 +502,8 @@ class Engine:
             return None
         on_whatsapp = (message.raw or {}).get("via") == "whatsapp"
         general = (self.config.general_answers and lang in conversation.GENERAL_LANGUAGES
-                   and not (on_whatsapp and not self.config.general_answers_whatsapp))
+                   and not (on_whatsapp and not self.config.general_answers_whatsapp)
+                   and not conversation.asks_about_medicine(f"{original} {text}"))  # a medicine: never a model's dose
         if left() < 1.0:
             return None
         if not general:
@@ -938,6 +950,8 @@ class Engine:
             dropped_critical = bool(scored) and scored[0] not in kept and (
                 scored[0].fact.safety_critical or scored[0].fact.topic == "emergency_contacts") \
                 and self.store.on_topic(scored[0].fact.id, text)
+            if scored and scored[0] not in kept and kept and kept[0].fact.vertical != scored[0].fact.vertical:
+                kept = []  # my child has worms is never answered with armyworm because the health facts went
             scored = kept
         if scored and not exclude and not self.store.on_topic(scored[0].fact.id, text):
             scored = []  # the best fact shares only a word with the question: say so rather than answer off topic

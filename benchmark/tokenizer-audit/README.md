@@ -1,5 +1,7 @@
 # ACE tokenizer audit
 
+**Eight of 59 African language varieties cost at most 1.5 times English on their best released tokenizer.** For Amharic, Gemma 4 needs about a third of o200k's tokens, and on a basic phone ACE's French and Portuguese facts take more than twice the SMS of English. Read the [web version](https://tbrunoh.github.io/tokenizer-audit/) or the [PDF](ACE-tokenizer-audit.pdf).
+
 What 59 African language varieties cost against English on nine released tokenizers, measured on FLORES-200 and on the health, farming and service text that ACE sends to people on basic phones. One script produces every figure below, from the raw counts to the derived summaries, and the same script scores an unreleased tokenizer offline.
 
 By Tom Bruno, part of [ACE, the African Context Engine](https://tbrunoh.github.io/ace/). Code Apache-2.0.

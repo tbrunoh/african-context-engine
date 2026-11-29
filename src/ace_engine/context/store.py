@@ -18,6 +18,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
+from ..countries import COUNTRIES
 from ..models import GeoPoint
 from ..text import terms
 from .schema import ContextFact, ReviewStatus, Tier
@@ -100,27 +101,87 @@ class _Index:
         return total
 
 
+# Words that ask how or when, not about what: on their own they never make a fact the answer to a question
+_GENERIC = frozenset({
+    "best", "good", "better", "right", "time", "way", "ways", "plant", "grow", "farm", "crop", "field", "need", "want",
+    "know", "use", "make", "get", "thing", "much", "many", "often", "day", "week", "month", "year", "season", "start",
+    "stop", "work", "tell", "find", "give", "take", "keep", "should", "would", "could", "can", "also", "still", "now",
+    "today", "tomorrow", "soon", "long", "early", "late", "new", "old", "big", "small", "first", "last", "next",
+    # a reply about ACE's own answer, never a topic: that is not what I asked, wrong answer, try again
+    "ask", "asked", "asking", "answer", "answered", "question", "wrong", "correct", "mean", "meant", "said", "say",
+    "try", "again", "huh", "okay", "thank", "thanks", "jibu", "swali", "uliza", "nimeuliza", "réponse", "reponse",
+    "demandé", "demande", "faux", "resposta", "pergunta", "perguntei", "errado", "errada",
+    # how to, not what: take care of tomatoes, get rid of rats in my house
+    "care", "rid", "help", "do", "doing", "done", "cause", "causes", "caused", "happen", "happens",
+    "happened", "works", "enter", "entered", "come", "came", "coming", "see", "look", "looking",
+    "protection", "ulinzi", "proteção", "protecao", "treat", "treatment", "traiter", "traitement", "tratar",
+    "tratamento", "kutibu", "prevent", "prévenir", "prevenir", "kuzuia", "avoid", "éviter", "evitar", "nini", "gani",
+    "attack", "attacks", "attacked", "attacking", "kill", "kills", "killed", "killing", "shamba", "shambani", "every",
+    "each", "always", "usually", "sometimes", "all",
+    "jinsi", "namna", "vipi", "kufanya", "nifanye", "tufanye", "kuhusu", "tafadhali", "comment", "como",
+    # who, or how many, never what: a pregnant woman, form one, one more question
+    "one", "two", "three", "form", "more", "less", "other", "kind", "type", "woman", "women", "man", "men", "person",
+    "people", "mother", "father", "wife", "husband", "lady", "mama"})
+_GENERIC = _GENERIC | frozenset(c.name.casefold() for c in COUNTRIES.values())  # a country is never the subject
+_GENERIC = _GENERIC | frozenset(t for w in _GENERIC for t in terms(w, drop_stopwords=False))  # as the index stems them
+
+# Words that frame a question without naming its subject: what causes aflatoxin is about aflatoxin
+_FRAME = frozenset(t for w in (
+    "cause", "causes", "caused", "happen", "happens", "happened",
+    # Swahili words of person, place and tense that ACE's facts seldom hold: nimeona viwavijeshi shambani kwangu
+    "kwangu", "kwetu", "kwake", "kwao", "yangu", "wangu", "langu", "changu", "zangu", "vyangu", "yetu", "wetu",
+    "nimeona", "tumeona", "ameona", "wameona", "nikiona", "tukiona", "wameingia", "ameingia", "imeingia",
+    "zimeingia", "kitu", "vitu", "kwanza", "hapa", "leo", "jana", "nipande", "tupande", "nifanye", "tufanye",
+    "nini", "gani", "vipi", "sana", "tafadhali", "naomba", "nisaidie", "hivi", "huku", "kufanya", "jinsi", "namna")
+    for t in terms(w, drop_stopwords=False))
+
 def _content(text: str) -> set[str]:
     """Query terms that can carry a topic: three letters or more, and not a bare number."""
     return {t for t in terms(text) if len(t) >= 3 and not t.isdigit()}
 
 
 class ContextStore:
-    def on_topic(self, fact_id: str, text: str) -> bool:
+    def on_topic(self, fact_id: str, text: str, places: frozenset[str] = frozenset(), strict: bool = False) -> bool:
         """The relevance test (2.4): is this fact about what the question asks, or does it only share a word?
 
         A question is off topic for a fact when the fact matches at most one of its content words and the question
         has a word that no fact in the store contains at all. Where can I donate blood matches bleeding in
         pregnancy on blood alone, and donate appears in no fact, so ACE asks the person to say more instead of
         answering about bleeding. A question whose every word ACE knows, or that matches a fact on two words or
-        more, is answered as before."""
+        more, is answered as before.
+
+        From 2.5 a match needs at least one word that says what the question is about. A fact that shares only
+        generic words with a question (best, time, plant, grow, season) is never its answer: what is the best time to
+        plant coffee shares only plant and time with the maize armyworm and banana wilt facts. A place name the
+        caller's country knows (Homa Bay, Kiambu) still matches but is never the unknown subject. With strict, used
+        for the second and third candidates, a fact must share two telling words."""
         tf = self._index.docs.get(fact_id)
         content = _content(text)
-        if tf is None or len(content) < 2:
+        if tf is None or not content:
             return True
         matched = {t for t in content if tf.get(t)}
-        unknown = {t for t in content if self._index.df[t] == 0}
-        return len(matched) >= 2 or not unknown
+        telling = matched - _GENERIC
+        if matched and not telling:
+            return False  # every word the fact shares is generic: plant tea, plant yam, best time
+        if strict:
+            return len(telling) >= 2  # a fact further down the list must share two telling words
+        if len({t for t in content - _GENERIC - _FRAME - places if self._index.df[t]}) >= 2 and len(telling) < 2:
+            return False  # a question about two things is not answered by a fact that shares one: my SIM card
+        if len(content) < 2:
+            return True
+        # a place name is never the unknown subject, though it still matches: homa is fever, and part of Homa Bay
+        unknown = {t for t in content if self._index.df[t] == 0} - places - _FRAME
+        return not unknown or len(telling) >= 2
+
+    def known(self, term: str) -> bool:
+        """True when some fact contains this indexed term."""
+        return self._index.df[term] > 0
+
+    def shared(self, fact_id: str, text: str) -> set[str]:
+        """The telling words a question shares with a fact, as the index stems them: armyworm in fall armyworm in my
+        sorghum field, for the maize armyworm facts."""
+        tf = self._index.docs.get(fact_id) or {}
+        return {t for t in _content(text) if tf.get(t)} - _GENERIC
 
     def __init__(self) -> None:
         self._facts: dict[str, ContextFact] = {}

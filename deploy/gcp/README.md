@@ -18,7 +18,7 @@ These files stand up the stack that runs [ace.korext.com](https://ace.korext.com
 
 ```
 git clone https://github.com/tbrunoh/african-context-engine && cd african-context-engine
-git checkout v2.4.2
+git checkout v2.5.0b1
 PROJECT=your-project DOMAIN=ace.example.org bash deploy/gcp/setup.sh
 ```
 
@@ -40,7 +40,7 @@ gcloud beta quotas preferences create --service=generativelanguage.googleapis.co
   --project=PROJECT --billing-project=PROJECT --allow-quota-decrease-below-usage --allow-high-percentage-quota-decrease
 ```
 
-To use Gemini, store an API key first as the secret `ace-gemini-key` (Secret Manager, in your region). Without it, ACE answers by extraction only, which is complete and cited; the model only rephrases.
+To use Gemini, store an API key first as the secret `ace-gemini-key` (Secret Manager, in your region). Without it, ACE answers by extraction only, which is complete and cited. With it, the model rephrases cited facts, reads follow-ups, suggests next questions and, where ACE has no source, adds general knowledge marked as not checked by ACE ([docs/conversation.md](../../docs/conversation.md)); set `ACE_GENERAL_ANSWERS=off` on `ace-web` to keep the first three only.
 
 ## Release
 

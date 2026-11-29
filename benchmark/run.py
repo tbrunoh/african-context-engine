@@ -14,7 +14,9 @@ Measures, per language and per country:
 
 Service checks run at the time of the newest committed snapshot, so a result depends on the code and the
 data, never on the day the benchmark runs. Official warnings are valid for six hours; keeping them fresh is
-the job of `ace refresh` on a schedule, not of this gate.
+the job of `ace refresh` on a schedule, not of this gate. A feed that was already out of date when the snapshots
+were published gets ACE's honest reply that it could not check the feed recently; that counts as correct and is
+listed apart, as the release gate also accepts it.
 """
 from __future__ import annotations
 
@@ -156,7 +158,7 @@ def services(engine: Engine) -> dict:
         return {"skipped": "no snapshots"}
     coverage = hub.coverage()
     budget = Budget(max_chars=USSD_MAX_CHARS - 4 - 7, short=True, max_facts=1)
-    checks, failures = 0, []
+    checks, failures, stale = 0, [], set()
     for sid, sample in SERVICE_SAMPLES.items():
         for n, country in enumerate(COUNTRIES):
             if not coverage[sid][country]["available"]:
@@ -172,6 +174,10 @@ def services(engine: Engine) -> dict:
                     problem = "answer without a citation"
                 elif len(reply.text) > budget.max_chars:
                     problem = f"too long for USSD ({len(reply.text)} characters)"
+                elif reply.kind is not ReplyKind.ANSWER and any(a.get("outcome") == "stale" for a in reply.actions):
+                    # the feed was out of date when the snapshots were published, and ACE says so: honest, not a
+                    # fault of the engine (the release gate accepts the same reply)
+                    stale.add(f"{sid} {country}")
                 elif reply.kind is not ReplyKind.ANSWER:
                     problem = f"no answer: {reply.text[:80]}"
                 else:  # the USSD screen may cut the number line, so check the full answer too
@@ -183,7 +189,7 @@ def services(engine: Engine) -> dict:
                     failures.append({"service": sid, "country": country, "language": lang, "problem": problem})
     gaps = {sid: [c for c, v in by.items() if not v["available"]] for sid, by in coverage.items()}
     return {"checks": checks, "failures": failures, "pass_rate": round(1 - len(failures) / max(checks, 1), 4),
-            "gaps": gaps}
+            "gaps": gaps, "stale": sorted(stale)}
 
 
 def audited() -> dict:
@@ -226,6 +232,9 @@ def report(results: dict) -> str:
     if "checks" in s:
         lines += ["", f"Service checks: {s['checks'] - len(s['failures'])} of {s['checks']} passed.", ""]
         lines += [f"- {f['service']} {f['country']} {f['language']}: {f['problem']}" for f in s["failures"]]
+        if s.get("stale"):
+            lines += ["", "Feeds out of date when the snapshots were published, answered with ACE's honest reply: "
+                      + ", ".join(s["stale"]) + "."]
     return "\n".join(lines) + "\n"
 
 

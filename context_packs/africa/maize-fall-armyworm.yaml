@@ -6,7 +6,7 @@ id: africa-maize-fall-armyworm
 title: Fall armyworm in maize
 description: How smallholder maize farmers can recognise fall armyworm, scout for it and manage it with low cost methods.
   Pesticide advice is deliberately excluded until a licensed reviewer adds it for each country.
-version: 1.2.0
+version: 1.2.1
 order: 1
 labels:
   en: Maize armyworm
@@ -67,6 +67,7 @@ facts:
   - damage
   - viwavijeshi
   - viwavi
+  - jeshi
   - kiwavi
   - funza
   - wadudu
@@ -639,6 +640,7 @@ facts:
   - armyworm
   - viwavijeshi
   - viwavi
+  - jeshi
   - organic
   - chenille
   - chenilles

@@ -202,7 +202,8 @@ def test_rcs_webhook_end_to_end(engine):
     code, _, secret = call(app, "POST", "/rcs", json.dumps({"clientToken": "tok", "secret": "42"}).encode(),
                            headers={"HTTP_X_GOOG_WEBHOOK_TYPE": "verification"})
     assert code == 200 and secret == b"42"
-    body = envelope({"senderPhoneNumber": "+2348031234567", "text": "how do I store maize"})
+    # Nigeria has no maize storage pack, so a question its packs answer: armyworm larvae
+    body = envelope({"senderPhoneNumber": "+2348031234567", "text": "how do I identify armyworm larva"})
     assert call(app, "POST", "/rcs", body)[0] == 403
     code, _, out = call(app, "POST", "/rcs", body, headers={"HTTP_X_GOOG_SIGNATURE": signature(body, "tok")})
     data = json.loads(out)

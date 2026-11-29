@@ -47,6 +47,14 @@ FOODS = {
     "mkate": "bread", "pain": "bread", "eggs": "eggs", "mayai": "eggs", "oeufs": "eggs", "meat": "meat",
     "nyama": "meat", "viande": "meat", "fish": "fish", "samaki": "fish", "poisson": "fish",
     "teff": "teff", "barley": "barley", "lentils": "lentils", "pasta": "pasta",
+    # foods WFP prices in Kenya and its neighbours, under WFP's own names: how much is kale in Nakuru
+    "kale": "kale", "sukuma": "kale", "sukuma wiki": "kale", "spinach": "spinach", "cabbage": "cabbage",
+    "kabichi": "cabbage", "chou": "cabbage", "green grams": "beans (mung)", "ndengu": "beans (mung)",
+    "mung beans": "beans (mung)", "pigeon peas": "pigeon peas", "mbaazi": "pigeon peas", "cowpea": "cowpeas",
+    "kunde": "cowpeas", "beef": "meat (beef)", "nyama ya ng'ombe": "meat (beef)", "goat meat": "meat (goat)",
+    "nyama ya mbuzi": "meat (goat)", "camel meat": "meat (camel)", "salt": "salt", "chumvi": "salt", "sel": "salt",
+    "sweet potatoes": "sweet potatoes", "sweet potato": "sweet potatoes", "viazi vitamu": "sweet potatoes",
+    "carrots": "carrots", "avocados": "avocados", "avocado": "avocados", "mangoes": "mangoes", "mango": "mangoes",
 }
 FOODS = {fold(k): v for k, v in i18n.phrase_map("services.prices.FOODS", FOODS).items()}
 FOOD_PHRASES = sorted((k for k in FOODS if " " in k), key=len, reverse=True)

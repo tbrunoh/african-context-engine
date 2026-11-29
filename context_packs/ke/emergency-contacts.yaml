@@ -7,7 +7,7 @@ title: Kenya emergency and helpline numbers
 description: >-
   National emergency numbers and free helplines that ACE gives out when a
   message signals danger. Used by the safety rail before anything else runs.
-version: 1.0.0
+version: 1.0.1
 order: 5
 labels:
   en: Emergency numbers
@@ -90,7 +90,7 @@ facts:
     topic: emergency_contacts
     vertical: safety
     kind: action
-    keywords: [child, children, childline, abuse, mtoto, watoto, defilement]
+    keywords: [child, children, childline, abuse, mtoto, watoto, defilement, labour, labor, ajira, marriage, marry, marrying, married, forced, ndoa, report]
     contacts:
       - {label: Childline Kenya, number: "116", queues: [child_protection, gbv]}
     translations:

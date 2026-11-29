@@ -1090,11 +1090,14 @@ def test_threats_the_2_4_2_rail_misses_get_the_model_danger_check_on_chat(engine
     assert say(engine, text, channel=Channel.WHATSAPP).kind is ReplyKind.EMERGENCY
 
 
+# The SHA-256 of src/ace_engine/safety.py as released in 2.4.2: the rail stays byte for byte 2.4.2's until the 2.6
+# rebuild, and this needs no git, so it holds in Cloud Build's test image too
+RAIL_2_4_2 = "502fbd67004b4d99dea32e220869fa673a80b2f5609dbaf41c1aece34d4dfd6b"
+
+
 def test_the_rail_is_2_4_2_s_in_this_release():
-    import subprocess
-    diff = subprocess.run(["git", "diff", "HEAD", "--", "src/ace_engine/safety.py"], capture_output=True, text=True,
-                          cwd=ROOT).stdout
-    assert diff == ""
+    import hashlib
+    assert hashlib.sha256((ROOT / "src/ace_engine/safety.py").read_bytes()).hexdigest() == RAIL_2_4_2
 
 
 # ---------------------------------------------------------------- after the ninth audit

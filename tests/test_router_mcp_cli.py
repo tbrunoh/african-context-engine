@@ -71,7 +71,7 @@ def test_engine_with_model(packs_dir):
     engine = Engine.from_packs(packs_dir, composer=GroundedGenerator(model))
     reply = engine.ask("how do I store maize", sender="+254700000000", channel=Channel.WHATSAPP)
     assert reply.text.startswith("Dry maize to about 13 percent") and len(reply.citations) == 1
-    assert "FACTS:" in model.prompts[0]
+    assert any("FACTS:" in p for p in model.prompts)  # after the 2.5 danger check
 
 
 def test_mcp_tools(engine):

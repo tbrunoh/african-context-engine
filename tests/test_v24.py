@@ -504,7 +504,7 @@ def test_the_model_never_runs_for_ussd_or_voice():
     engine.handle(Message(Channel.VOICE, "+254711000001", "how do I store maize"))
     assert Provider.calls == 0
     engine.handle(Message(Channel.SMS, "+254711000001", "how do I store maize"))
-    assert Provider.calls == 1
+    assert Provider.calls == 2  # from 2.5, the danger check, then the phrasing
 
 
 def test_every_locale_has_the_new_phrases_and_fire_opener():

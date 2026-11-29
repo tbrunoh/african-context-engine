@@ -207,7 +207,7 @@ def test_rcs_webhook_end_to_end(engine):
     code, _, out = call(app, "POST", "/rcs", body, headers={"HTTP_X_GOOG_SIGNATURE": signature(body, "tok")})
     data = json.loads(out)
     assert code == 200 and data["channel"] == "rcs" and "Sources:" in rbm.sent[0][1]
-    assert rbm.sent[0][2] == ["More", "Sources", "Help"]
+    assert [c["label"] for c in rbm.sent[0][2]] == ["More", "Sources", "Help"]
     receipt = envelope({"senderPhoneNumber": "+2348031234567", "eventType": "READ"})
     out = call(app, "POST", "/rcs", receipt, headers={"HTTP_X_GOOG_SIGNATURE": signature(receipt, "tok")})[2]
     assert json.loads(out)["status"] == "ignored"

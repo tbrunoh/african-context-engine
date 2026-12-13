@@ -65,7 +65,7 @@ ACE is the shared layer underneath: open knowledge packs anyone can load, a chan
 
 | Capability | What it means for a person | Where |
 |:--|:--|:--|
-| **34 countries, one engine** | The caller's dialling code picks the country, so the numbers, topics and default language are always right for that person | `countries.py`, `engine.py` |
+| **34 countries, one engine** | The caller's dialling code picks the country, so the numbers, topics and default language are those of the country where the number is registered | `countries.py`, `engine.py` |
 | **32 languages** | English, Swahili and French in the code; 29 more in one file each, so a new language needs no code change. Each is offered in the countries that speak it, and a message's language is guessed only among its country's languages | `i18n.py`, `locales/`, `text.py` |
 | **Grounded answers** | Short, practical answers in the person's language, each traced to a published source | `engine.py`, `context/` |
 | **Safety rail** | A message the rail recognises as a medical emergency, poisoning, violence, child abuse or self harm, in any of the 32 languages, gets that country's verified numbers at once and a human handoff, before retrieval or any model. The rail matches listed phrases, so it misses emergencies worded in ways nobody has listed. ACE never gives a number from another country | `safety.py` |
@@ -241,7 +241,7 @@ The preview wheel is attached to the [v2.5.0b2 release](https://github.com/tbrun
 
 Design choices that matter:
 
-- **Nothing reaches a person unless it is grounded in a checked fact, a dated snapshot or is a fixed system message.** Draft and expired facts, and snapshots past their validity, are withheld by default.
+- **Without a model, nothing reaches a person unless it is grounded in a checked fact, a dated snapshot or is a fixed system message.** With a model, ACE says when it has no source and marks what the model adds as not checked by ACE. Draft and expired facts, and snapshots past their validity, are withheld by default.
 - **Safety first, always.** The rail runs before commands, retrieval and generation. HELP followed by an emergency is still an emergency.
 - **Honest about gaps.** When no checked fact matches, ACE says so and lists what it can help with. When a country has no data for a service, ACE names the gap instead of guessing, and it never says there is no warning unless it checked the official feed in the last six hours.
 - **Fits the channel.** Each channel has a character budget, and answers are composed to fit rather than cut mid sentence.

@@ -4,7 +4,7 @@ These rules apply to every AI coding agent working in this repository, including
 
 ## What ACE is
 
-ACE is an open source safety and decision layer for people on any phone in Africa (USSD, SMS/RCS, voice, WhatsApp and MCP). It covers 34 countries in 32 languages: English, Swahili and French in the code, and 29 more in `src/ace_engine/locales/` (see [docs/languages.md](docs/languages.md)). Six decision services run on dated public data; see [docs/services.md](docs/services.md). The [V2 design](docs/v2/README.md), the [2.1 design](docs/v2/release-2.1.md) and the [build plan](docs/v2/build-plan.md) set out the rest. Every service covers all 34 countries by default and names the gap wherever data does not exist: never build for one country first.
+ACE is an open source safety and decision layer built for any phone in Africa over USSD, SMS/RCS, voice and WhatsApp, with MCP and an API for AI assistants and other services. It is a preview that runs on a simulated phone and does not yet run on a live short code with a carrier. It covers 34 countries in 32 languages: English, Swahili and French in the code, and 29 more in `src/ace_engine/locales/` (see [docs/languages.md](docs/languages.md)). Six decision services run on dated public data; see [docs/services.md](docs/services.md). The [V2 design](docs/v2/README.md), the [2.1 design](docs/v2/release-2.1.md) and the [build plan](docs/v2/build-plan.md) set out the rest. Every service covers all 34 countries by default and names the gap wherever data does not exist: never build for one country first.
 
 ## Never break these rules
 
